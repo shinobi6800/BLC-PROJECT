@@ -1,4 +1,4 @@
-# 🖤 BLACK LEGACY E-SHOP
+# 🖤 BLACK LEGAL E-SHOP
 
 > *A dark, elegant, and modern e-commerce experience for gothic fashion lovers.*
 
