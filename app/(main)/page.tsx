@@ -1,4 +1,5 @@
 import ProductCard from "@/components/ProductCard";
+import SidebarFilters from "@/components/SidebarFilters";
 
 export default function Home() {
   const products = [
@@ -19,12 +20,15 @@ export default function Home() {
   ];
 
   return (
-    <main>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 p-4 container mx-auto p-4">
-        {products.map((p, idx) => (
-          <ProductCard key={idx} {...p} />
-        ))}
-      </div>
+    <main className="container mx-auto flex gap-4 mt-4">
+      <SidebarFilters />
+      <section className="flex-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 container mx-auto">
+          {products.map((p, idx) => (
+            <ProductCard key={idx} {...p} />
+          ))}
+        </div>
+      </section>
     </main>
   )
 }
