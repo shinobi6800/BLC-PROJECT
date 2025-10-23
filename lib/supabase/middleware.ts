@@ -38,19 +38,18 @@ export async function updateSession(request: NextRequest) {
   // IMPORTANT: If you remove getClaims() and you use server-side rendering
   // with the Supabase client, your users may be randomly logged out.
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (
-    !user &&
-    request.nextUrl.pathname.startsWith("/dashboard")
-  ) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
-  }
-
+  //  const {
+  //    data: { user },
+  //  } = await supabase.auth.getUser();
+  //
+  //  if (
+  //    !user &&
+  //    request.nextUrl.pathname.startsWith("/dashboard")
+  //  ) {
+  //    const url = request.nextUrl.clone();
+  //    url.pathname = "/auth/login";
+  //    return NextResponse.redirect(url);
+  //  }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:

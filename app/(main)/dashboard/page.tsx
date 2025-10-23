@@ -1,5 +1,5 @@
-import ProductDataTable from "@/components/dashboard/ProductDataTable";
 import StockDataTable from "@/components/dashboard/StockDataTable";
+import ProductDataTable from "@/components/dashboard/ProductDataTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function DashboardPage() {

@@ -20,7 +20,7 @@ export default function Home() {
   ];
 
   return (
-    <main className="container mx-auto flex gap-4 mt-4">
+    <main className="container mx-auto flex gap-4 p-4">
       <SidebarFilters />
       <section className="flex-1">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 container mx-auto">
