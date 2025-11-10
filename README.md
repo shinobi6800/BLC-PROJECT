@@ -6,7 +6,7 @@
 
 ## 🕸️ Overview
 
-**Black Legacy** is a full-stack e-commerce web application built for a client who sells **gothic-style clothing** — from hoodies and shirts to hats, pants, and accessories.  
+**Black Legal** is a full-stack e-commerce web application built for a client who sells **gothic-style clothing** — from hoodies and shirts to hats, pants, and accessories.  
 It delivers a sleek, modern shopping experience for customers and a powerful dashboard for administrators.
 
 ---
