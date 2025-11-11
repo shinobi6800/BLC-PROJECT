@@ -1,22 +1,115 @@
 "use client";
 
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import CartItem from "@/components/CartItem";
+import { createClient } from "@/lib/supabase/client";
+
+interface CartItemData {
+  id: string;
+  product_id: string;
+  product_name: string;
+  price: number;
+  color_id: string;
+  color_name: string;
+  size: string;
+  quantity: number;
+  images?: string[];
+}
 
 export default function CartPage() {
-  const cartItems = [
-    { id: "1", title: "Drip Hoodie", image: "/placeholder.svg", price: 59.99, quantity: 2 },
-    { id: "2", title: "Drip Cap", image: "/placeholder.svg", price: 19.99, quantity: 1 },
-    { id: "3", title: "Drip Pants", image: "/placeholder.svg", price: 39.99, quantity: 3 },
-  ];
+  const router = useRouter();
+  const supabase = createClient();
+  const [cartItems, setCartItems] = useState<CartItemData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
+
+  useEffect(() => {
+    fetchCart();
+  }, []);
+
+  const fetchCart = async () => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        router.push("/auth/login");
+        return;
+      }
+
+      const response = await fetch("/api/cart");
+      if (response.ok) {
+        const data = await response.json();
+        // Fetch product images
+        setCartItems(data);
+      }
+    } catch (error) {
+      console.error("Error fetching cart:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCheckout = async () => {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        router.push("/auth/login");
+        return;
+      }
+
+      // Prepare transaction items
+      const items = cartItems.map((item) => ({
+        product_id: item.product_id,
+        size: item.size,
+        color_id: item.color_id,
+        quantity: item.quantity,
+        unit_price: parseFloat(item.price.toString()),
+      }));
+
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items,
+          paystack_id: null, // Add payment integration later
+        }),
+      });
+
+      if (response.ok) {
+        router.push("/cart/checkout-success");
+      } else {
+        console.error("Checkout failed");
+      }
+    } catch (error) {
+      console.error("Error during checkout:", error);
+    }
+  };
 
   const total = cartItems
-    .reduce((sum, item) => sum + item.price * item.quantity, 0)
+    .reduce((sum, item) => sum + parseFloat(item.price.toString()) * item.quantity, 0)
     .toFixed(2);
 
-  const handleCheckout = () => {
-    console.log("Proceeding to checkout with:", cartItems);
-  };
+  const totalPages = Math.max(1, Math.ceil(cartItems.length / pageSize));
+  const pageClamped = Math.min(Math.max(1, page), totalPages);
+  const start = (pageClamped - 1) * pageSize;
+  const end = start + pageSize;
+  const paged = cartItems.slice(start, end);
+
+  if (loading) {
+    return (
+      <main className="container mx-auto p-4 pb-24">
+        <div className="text-center py-12">Loading cart...</div>
+      </main>
+    );
+  }
 
   return (
     <main className="container mx-auto p-4 pb-24">
@@ -25,28 +118,65 @@ export default function CartPage() {
       {cartItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 text-center text-muted-foreground">
           <p>Your cart is empty</p>
+          <Button className="mt-4" onClick={() => router.push("/")}>
+            Continue Shopping
+          </Button>
         </div>
       ) : (
         <div className="flex flex-col lg:flex-row gap-8">
-          {/* Left: Cart items */}
           <div className="flex-1 flex flex-col gap-4">
-            {cartItems.map((item) => (
-              <CartItem key={item.id} {...item} />
+            {paged.map((item) => (
+              <CartItem
+                key={item.id}
+                id={item.id}
+                productId={item.product_id}
+                title={item.product_name}
+                image={
+                  item.images && item.images.length > 0
+                    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${item.images[0]}`
+                    : "/placeholder.png"
+                }
+                price={parseFloat(item.price.toString())}
+                color={item.color_name}
+                size={item.size}
+                quantity={item.quantity}
+                onUpdate={fetchCart}
+              />
             ))}
+            {cartItems.length > pageSize && (
+              <div className="flex items-center justify-center gap-2 mt-2">
+                <button
+                  className="px-3 py-2 border rounded disabled:opacity-50"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={pageClamped === 1}
+                >
+                  Prev
+                </button>
+                <span className="text-sm">
+                  Page {pageClamped} of {totalPages}
+                </span>
+                <button
+                  className="px-3 py-2 border rounded disabled:opacity-50"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={pageClamped === totalPages}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Right: Sidebar (desktop only) */}
           <aside className="hidden lg:block w-full max-w-sm">
-            <div className="sticky top-24 border rounded-xl p-6 shadow-sm bg-background">
+            <div className="sticky top-24 border p-6 shadow-sm bg-background rounded-md">
               <h2 className="text-xl font-semibold mb-4">Order Summary</h2>
               <div className="flex items-center justify-between mb-2">
                 <p className="text-muted-foreground">Items ({cartItems.length})</p>
-                <p>${total}</p>
+                <p>GHC{total}</p>
               </div>
               <div className="border-t my-4"></div>
               <div className="flex items-center justify-between mb-4">
                 <p className="font-semibold text-lg">Total</p>
-                <p className="text-xl font-bold">${total}</p>
+                <p className="text-xl font-bold">GHC{total}</p>
               </div>
               <Button size="lg" className="w-full py-6 text-base" onClick={handleCheckout}>
                 Checkout
@@ -56,12 +186,11 @@ export default function CartPage() {
         </div>
       )}
 
-      {/* Mobile total bar */}
       {cartItems.length > 0 && (
         <div className="lg:hidden fixed bottom-0 left-0 w-full bg-background border-t shadow-lg p-4 flex items-center justify-between">
           <div>
             <p className="text-muted-foreground text-sm">Total</p>
-            <p className="text-xl font-bold">${total}</p>
+            <p className="text-xl font-bold">GHC{total}</p>
           </div>
           <Button size="lg" className="px-8 py-6 text-base" onClick={handleCheckout}>
             Checkout

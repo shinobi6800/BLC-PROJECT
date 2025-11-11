@@ -31,21 +31,85 @@ export default function Navbar() {
 
   const [user, setUser] = useState<any>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
     const getUser = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (data.user) {
-        setUser(data.user);
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (authUser) {
         setIsLoggedIn(true);
+        // Fetch user profile
+        const { data: userProfile } = await supabase
+          .from("users")
+          .select("email, is_admin")
+          .eq("id", authUser.id)
+          .maybeSingle();
+        
+        if (userProfile) {
+          setUser({
+            name: authUser.email?.split("@")[0] || "User",
+            email: userProfile.email || authUser.email,
+            is_admin: userProfile.is_admin || false,
+          });
+          setIsAdmin(userProfile.is_admin || false);
+        } else {
+          setUser({
+            name: authUser.email?.split("@")[0] || "User",
+            email: authUser.email,
+            is_admin: false,
+          });
+        }
+
+        // Fetch cart count
+        const { count } = await supabase
+          .from("cart")
+          .select("*", { count: "exact", head: true })
+          .eq("user_id", authUser.id);
+        setCartCount(count || 0);
+      } else {
+        setIsLoggedIn(false);
+        setUser(null);
+        setIsAdmin(false);
+        setCartCount(0);
       }
     };
     getUser();
-  }, [supabase.auth]);
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        getUser();
+      } else {
+        setIsLoggedIn(false);
+        setUser(null);
+        setIsAdmin(false);
+        setCartCount(0);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const [isSearchMenuOpen, setIsSearchMenuOpen] = useState(false);
   const [filters, setFilters] = useState({ category: "", search: "" });
+  const [categories, setCategories] = useState<string[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch("/api/admin/categories");
+        if (response.ok) {
+          const data = await response.json();
+          setCategories(data.map((cat: any) => cat.name));
+        }
+      } catch (error) {
+        console.error("Error fetching categories:", error);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   useEffect(() => {
     if (isSearchMenuOpen) searchRef.current?.focus();
@@ -63,6 +127,9 @@ export default function Navbar() {
     await supabase.auth.signOut();
     setIsLoggedIn(false);
     setUser(null);
+    setIsAdmin(false);
+    setCartCount(0);
+    router.push("/");
     router.refresh();
   };
 
@@ -70,31 +137,27 @@ export default function Navbar() {
     <>
       <nav className="fixed z-50 flex flex-col gap-4 w-full p-4 border-b bg-background border-border">
         <div className="flex items-center justify-between container mx-auto">
-          {/* Logo */}
           <Link href="/" className="text-2xl font-bold">
-            Drip
+            BLACK LEGAL
           </Link>
 
-          {/* Right-aligned section */}
           <div className="flex items-center gap-4 ml-auto">
-            {/* Search bar (large screens) */}
             {isLoggedIn && (
               <form
                 onSubmit={handleSearchSubmit}
-                className="hidden md:flex items-center overflow-hidden border rounded-md"
+                className="hidden md:flex items-center overflow-hidden rounded-md border"
               >
                 <Input
                   placeholder="Search products..."
-                  className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 py-5 w-64"
+                  className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 w-64"
                   value={filters.search}
                   onChange={(e) =>
                     setFilters((prev) => ({ ...prev, search: e.target.value }))
                   }
                 />
                 <Button
-                  type="submit"
                   size="icon"
-                  className="rounded-none border-none bg-transparent hover:bg-accent"
+                  className="border-none"
                 >
                   <Search className="h-5 w-5" />
                 </Button>
@@ -124,9 +187,14 @@ export default function Navbar() {
                 </Button>
 
                 {/* Cart */}
-                <Button variant="ghost" size="icon" asChild>
+                <Button variant="ghost" size="icon" asChild className="relative">
                   <Link href="/cart">
                     <ShoppingCart />
+                    {cartCount > 0 && (
+                      <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                        {cartCount}
+                      </span>
+                    )}
                   </Link>
                 </Button>
 
@@ -136,28 +204,40 @@ export default function Navbar() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="rounded-full hover:bg-accent"
+                      className="hover:bg-accent"
                     >
                       <Avatar className="h-8 w-8 border">
                         <AvatarImage src="" alt="User avatar" />
-                        <AvatarFallback>JD</AvatarFallback>
+                        <AvatarFallback>
+                          {user?.name
+                            ?.split(" ")
+                            .map((n: string) => n[0])
+                            .join("")
+                            .toUpperCase()
+                            .slice(0, 2) || "U"}
+                        </AvatarFallback>
                       </Avatar>
                     </Button>
                   </DropdownMenuTrigger>
 
-                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuLabel>
                       <div className="flex flex-col">
-                        <span className="font-medium">John Doe</span>
+                        <span className="font-medium">{user?.name}</span>
                         <span className="text-xs text-muted-foreground truncate">
                           {user?.email}
                         </span>
+                        {isAdmin && (
+                          <span className="text-xs text-primary mt-1">Admin</span>
+                        )}
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link href="/dashboard">Dashboard</Link>
-                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/dashboard">Admin Dashboard</Link>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onClick={handleLogout}
                       className="text-red-600 cursor-pointer"
@@ -191,9 +271,9 @@ export default function Navbar() {
 
               <div className="w-full overflow-x-scroll">
                 <div className="flex gap-2 py-1">
-                  {["Hoodies", "Shoes", "Pants"].map((category, idx) => (
+                  {categories.map((category) => (
                     <Badge
-                      key={idx}
+                      key={category}
                       variant={
                         filters.category === category ? "default" : "outline"
                       }

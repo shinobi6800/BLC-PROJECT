@@ -70,3 +70,66 @@ The interface blends the elegance of the gothic theme with modern e-commerce usa
 ```bash
 git clone https://github.com/yourusername/black-legacy-eshop.git
 cd black-legacy-eshop
+
+database model
+
+-- Users
+- id: SERIAL PRIMARY KEY
+- email: VARCHAR(255) UNIQUE NOT NULL
+- password_hash: VARCHAR(255) NOT NULL
+- region: VARCHAR(100)
+- town: VARCHAR(100)
+- created_at: TIMESTAMP DEFAULT NOW()
+
+-- Products
+- id: SERIAL PRIMARY KEY
+- name: VARCHAR(255) NOT NULL
+- images: TEXT[]
+- price: DECIMAL(10,2) NOT NULL
+- description: TEXT
+- is_active: BOOLEAN DEFAULT true
+- created_at: TIMESTAMP DEFAULT NOW()
+- updated_at: TIMESTAMP DEFAULT NOW()
+
+-- Stock
+- product_id: INTEGER FK → Products(id)
+- size: size_enum
+- color: VARCHAR(100)
+- quantity: INTEGER NOT NULL DEFAULT 0
+- PRIMARY KEY (product_id, size)
+
+-- Categories
+- id: SERIAL PRIMARY KEY
+- name: VARCHAR(100) UNIQUE NOT NULL
+
+-- ProductCategories
+- product_id: INTEGER FK → Products(id)
+- category_id: INTEGER FK → Categories(id)
+- PRIMARY KEY (product_id, category_id)
+
+-- Cart
+- id: SERIAL PRIMARY KEY
+- user_id: INTEGER FK → Users(id)
+- product_id: INTEGER FK → Products(id)
+- size: size_enum NOT NULL
+- quantity: INTEGER NOT NULL CHECK (quantity > 0)
+- created_at: TIMESTAMP DEFAULT NOW()
+- UNIQUE (user_id, product_id, size)
+
+-- Transactions
+- id: SERIAL PRIMARY KEY`
+- user_id: INTEGER FK → Users(id)
+- product_id: INTEGER FK → Products(id)
+- size: size_enum NOT NULL
+- quantity: INTEGER NOT NULL
+- color: VARCHAR(100)
+- paystack_id: VARCHAR(100)
+- unit_price: DECIMAL(10,2) NOT NULL
+- total_price: DECIMAL(10,2) NOT NULL
+- created_at: TIMESTAMP DEFAULT NOW()
+
+
+
+TODO:
+  - Add username
+  - Add colors tables with hex color and color name like with categories

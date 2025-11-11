@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,85 +13,285 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
+import { createClient } from "@/lib/supabase/client";
 
-const dummyProduct = {
-  id: "xyz",
-  title: "Drip Hoodie",
-  description: "A comfy hoodie that makes you feel like a trendsetter.",
-  images: ["/placeholder.svg", "/placeholder.svg", "/placeholder.svg"],
-  price: 59.99,
-  colors: ["Black", "White", "Red"],
-  sizes: ["S", "M", "L", "XL"],
-  related: [
-    { id: "a", title: "Drip T-shirt", image: "/placeholder.svg", price: 29.99 },
-    { id: "b", title: "Drip Cap", image: "/placeholder.svg", price: 19.99 },
-    { id: "c", title: "Drip Hoodie", image: "/placeholder.svg", price: 49.99 },
-    { id: "d", title: "Drip Pants", image: "/placeholder.svg", price: 39.99 },
-  ],
-};
+interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  images: string[];
+  category_names?: string[];
+}
+
+interface StockItem {
+  size: string;
+  color_id: string;
+  color_name: string;
+  hex_code?: string;
+  quantity: number;
+}
 
 export default function ProductPage() {
-  const [selectedSize, setSelectedSize] = useState(dummyProduct.sizes[0]);
-  const [selectedColor, setSelectedColor] = useState(dummyProduct.colors[0]);
+  const params = useParams();
+  const router = useRouter();
+  const supabase = createClient();
+  const productId = params.slug as string;
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [stock, setStock] = useState<StockItem[]>([]);
+  const [colors, setColors] = useState<Array<{ id: string; name: string; hex_code?: string }>>([]);
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedSize, setSelectedSize] = useState<string>("");
+  const [selectedColor, setSelectedColor] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
   const [cartStatus, setCartStatus] = useState<"notInCart" | "isAdding" | "inCart">("notInCart");
-
-  const totalPrice = (dummyProduct.price * quantity).toFixed(2);
+  const [cartItemId, setCartItemId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (cartStatus === "inCart") {
-      console.log(
-        `Auto-updating cart with color: ${selectedColor}, size: ${selectedSize}, quantity: ${quantity}`
-      );
+    fetchProduct();
+    fetchStock();
+  }, [productId]);
+
+  useEffect(() => {
+    if (selectedSize && selectedColor && product) {
+      checkCartStatus();
     }
-  }, [selectedColor, selectedSize, quantity, cartStatus]);
+  }, [selectedSize, selectedColor, product]);
+
+  const fetchProduct = async () => {
+    try {
+      const response = await fetch(`/api/products`);
+      if (response.ok) {
+        const products: Product[] = await response.json();
+        const foundProduct = products.find((p) => p.id === productId);
+        if (foundProduct) {
+          setProduct(foundProduct);
+          fetchRelatedProducts(foundProduct);
+        } else {
+          router.push("/");
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching product:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStock = async () => {
+    try {
+      const response = await fetch(`/api/products/${productId}/stock`);
+      if (response.ok) {
+        const stockData: StockItem[] = await response.json();
+        console.log("[ProductPage] fetched stock:", { count: stockData.length, stockData });
+        setStock(stockData);
+
+        // Extract unique colors and sizes
+        const uniqueColors = new Map<string, { id: string; name: string; hex_code?: string }>();
+        const uniqueSizes = new Set<string>();
+
+        stockData.forEach((item) => {
+          if (item.quantity > 0) {
+            uniqueSizes.add(item.size);
+            if (!uniqueColors.has(item.color_id)) {
+              uniqueColors.set(item.color_id, {
+                id: item.color_id,
+                name: item.color_name,
+                hex_code: item.hex_code,
+              });
+            }
+          }
+        });
+
+        const colorsArr = Array.from(uniqueColors.values());
+        const sizesArr = Array.from(uniqueSizes).sort();
+        console.log("[ProductPage] unique colors & sizes:", { colorsArr, sizesArr });
+        setColors(colorsArr);
+        setSizes(sizesArr);
+
+        // Set defaults using computed arrays (not stale state)
+        if (sizesArr.length > 0 && !selectedSize) {
+          const defaultSize = sizesArr[0];
+          console.log("[ProductPage] defaulting size to", defaultSize);
+          setSelectedSize(defaultSize);
+        }
+        if (colorsArr.length > 0 && !selectedColor) {
+          const defaultColor = colorsArr[0].id;
+          console.log("[ProductPage] defaulting color to", defaultColor);
+          setSelectedColor(defaultColor);
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching stock:", error);
+    }
+  };
+
+  const fetchRelatedProducts = async (currentProduct: Product) => {
+    try {
+      const response = await fetch("/api/products");
+      if (response.ok) {
+        const products: Product[] = await response.json();
+        const related = products
+          .filter(
+            (p) =>
+              p.id !== currentProduct.id &&
+              p.category_names?.some((cat) =>
+                currentProduct.category_names?.includes(cat)
+              )
+          )
+          .slice(0, 4);
+        setRelatedProducts(related);
+      }
+    } catch (error) {
+      console.error("Error fetching related products:", error);
+    }
+  };
+
+  const checkCartStatus = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+
+    try {
+      const response = await fetch("/api/cart");
+      if (response.ok) {
+        const cartItems = await response.json();
+        console.log("[ProductPage] cart items for status check:", cartItems);
+        const item = cartItems.find(
+          (item: any) =>
+            item.product_id === productId &&
+            item.size === selectedSize &&
+            item.color_id === selectedColor
+        );
+        if (item) {
+          setCartStatus("inCart");
+          setCartItemId(item.id);
+          setQuantity(item.quantity);
+        } else {
+          setCartStatus("notInCart");
+          setCartItemId(null);
+        }
+      }
+    } catch (error) {
+      console.error("Error checking cart:", error);
+    }
+  };
 
   const handleToggleCart = async () => {
-    if (cartStatus === "isAdding") return;
-
-    if (cartStatus === "inCart") {
-      console.log("Removed from cart:", dummyProduct.id);
-      setCartStatus("notInCart");
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      router.push("/auth/login");
       return;
     }
 
-    setCartStatus("isAdding");
+    if (cartStatus === "isAdding") return;
 
+    if (cartStatus === "inCart" && cartItemId) {
+      // Remove from cart
+      try {
+        const response = await fetch(`/api/cart/${cartItemId}`, {
+          method: "DELETE",
+        });
+        if (response.ok) {
+          setCartStatus("notInCart");
+          setCartItemId(null);
+        }
+      } catch (error) {
+        console.error("Error removing from cart:", error);
+      }
+      return;
+    }
+
+    // Add to cart
+    setCartStatus("isAdding");
     try {
-      await new Promise((r) => setTimeout(r, 1000));
-      console.log("Added to cart:", {
-        id: dummyProduct.id,
-        color: selectedColor,
+      console.log("[ProductPage] adding to cart payload:", {
+        product_id: productId,
         size: selectedSize,
+        color_id: selectedColor,
         quantity,
       });
-      setCartStatus("inCart");
+      const response = await fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_id: productId,
+          size: selectedSize,
+          color_id: selectedColor,
+          quantity,
+        }),
+      });
+
+      if (response.ok) {
+        const item = await response.json();
+        console.log("[ProductPage] add to cart response:", item);
+        setCartStatus("inCart");
+        setCartItemId(item.id);
+      } else {
+        console.warn("[ProductPage] add to cart failed with status", response.status);
+        setCartStatus("notInCart");
+      }
     } catch (error) {
-      console.error("Failed to update cart:", error);
+      console.error("Error adding to cart:", error);
       setCartStatus("notInCart");
     }
   };
 
   const handleCheckout = () => {
-    console.log("Proceeding to checkout with:", dummyProduct.id);
+    router.push("/cart");
   };
+
+  if (loading || !product) {
+    return (
+      <main className="container mx-auto p-4">
+        <div className="text-center py-12">Loading product...</div>
+      </main>
+    );
+  }
+
+  const availableImages =
+    product.images && product.images.length > 0
+      ? product.images.map(
+          (img) =>
+            `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${img}`
+        )
+      : ["/placeholder.png"];
+
+  const totalPrice = (parseFloat(product.price.toString()) * quantity).toFixed(2);
+  const selectedStock = stock.find(
+    (s) => s.size === selectedSize && s.color_id === selectedColor
+  );
+  const isOutOfStock = !selectedStock || selectedStock.quantity === 0;
+  console.log("[ProductPage] selection & stock check:", {
+    selectedSize,
+    selectedColor,
+    selectedStock,
+    totalStock: stock?.length || 0,
+  });
 
   return (
     <main className="pb-24 container mx-auto p-4">
-      {/* Product section */}
       <div className="flex flex-col lg:flex-row gap-8">
-        {/* Left: Carousel */}
-        <div className="flex-1">
-          <div className="aspect-square bg-muted rounded-lg overflow-hidden">
-            <Carousel className="h-full">
-              <CarouselContent>
-                {dummyProduct.images.map((img, idx) => (
-                  <CarouselItem key={idx} className="relative">
+        <div className="flex-1 lg:flex-0">
+          <div className="lg:h-[calc(100vh-120px)] max-h-[600px] aspect-square bg-muted rounded-md overflow-hidden">
+            <Carousel className="grid h-full">
+              <CarouselContent className="h-full">
+                {availableImages.map((img, idx) => (
+                  <CarouselItem key={idx} className="h-full">
                     <Image
                       src={img}
-                      alt={dummyProduct.title}
+                      alt={product.name}
                       fill
-                      className="object-cover"
+                      className="w-full h-full object-cover"
+                       style={{
+                    objectFit: 'cover',
+                  }}
                     />
                   </CarouselItem>
                 ))}
@@ -101,42 +302,56 @@ export default function ProductPage() {
           </div>
         </div>
 
-        {/* Right: Product details */}
         <div className="flex-1 flex flex-col gap-4">
-          <h1 className="text-2xl font-bold">{dummyProduct.title}</h1>
-          <p className="text-muted-foreground">{dummyProduct.description}</p>
+          <h1 className="text-2xl font-bold">{product.name}</h1>
+          <p className="text-muted-foreground">{product.description || "No description"}</p>
 
           <p className="text-xl">
             Price:{" "}
-            <span className="text-2xl font-semibold text-primary">
-              ${totalPrice}
-            </span>
+            <span className="text-2xl font-semibold text-primary">GHC{totalPrice}</span>
           </p>
+
+          {isOutOfStock && (
+            <p className="text-red-500 font-semibold">Out of Stock</p>
+          )}
 
           <div>
             <p className="font-semibold mt-2">Quantity</p>
             <Input
               type="number"
               min={1}
-              max={100}
+              max={selectedStock?.quantity || 100}
               value={quantity}
               onChange={(e) =>
-                setQuantity(Math.max(1, Number(e.target.value)))
+                setQuantity(Math.max(1, Math.min(selectedStock?.quantity || 100, Number(e.target.value))))
               }
-              className="w-20 border rounded-md p-2"
+              className="w-20 border p-2"
+              disabled={isOutOfStock}
             />
+            {selectedStock && (
+              <p className="text-sm text-muted-foreground mt-1">
+                {selectedStock.quantity} available
+              </p>
+            )}
           </div>
 
           <div>
             <p className="font-semibold">Color</p>
             <div className="flex gap-2 flex-wrap">
-              {dummyProduct.colors.map((c) => (
+              {colors.map((color) => (
                 <Button
-                  key={c}
-                  variant={c === selectedColor ? "default" : "outline"}
-                  onClick={() => setSelectedColor(c)}
+                  key={color.id}
+                  variant={color.id === selectedColor ? "default" : "outline"}
+                  onClick={() => setSelectedColor(color.id)}
+                  disabled={isOutOfStock}
                 >
-                  {c}
+                  {color.hex_code && (
+                    <span
+                      className="w-4 h-4 rounded-full mr-2 border border-gray-300"
+                      style={{ backgroundColor: color.hex_code }}
+                    />
+                  )}
+                  {color.name}
                 </Button>
               ))}
             </div>
@@ -145,24 +360,24 @@ export default function ProductPage() {
           <div>
             <p className="font-semibold">Size</p>
             <div className="flex gap-2 flex-wrap">
-              {dummyProduct.sizes.map((s) => (
+              {sizes.map((size) => (
                 <Button
-                  key={s}
-                  variant={s === selectedSize ? "default" : "outline"}
-                  onClick={() => setSelectedSize(s)}
+                  key={size}
+                  variant={size === selectedSize ? "default" : "outline"}
+                  onClick={() => setSelectedSize(size)}
+                  disabled={isOutOfStock}
                 >
-                  {s}
+                  {size}
                 </Button>
               ))}
             </div>
           </div>
 
-          {/* Desktop-only buttons */}
           <div className="hidden lg:flex gap-3 mt-6">
             <Button
               variant="outline"
               onClick={handleToggleCart}
-              disabled={cartStatus === "isAdding"}
+              disabled={cartStatus === "isAdding" || isOutOfStock}
               className={`py-3 px-6 border-2 ${
                 cartStatus === "inCart"
                   ? "text-red-600 bg-red-50 border-red-600 hover:text-red-600 hover:bg-red-50"
@@ -183,22 +398,32 @@ export default function ProductPage() {
         </div>
       </div>
 
-      {/* Related products */}
-      <div className="mt-12">
-        <h2 className="text-xl font-semibold mb-4">Related Products</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {dummyProduct.related.map((p, idx) => (
-            <ProductCard key={idx} {...p} />
-          ))}
+      {relatedProducts.length > 0 && (
+        <div className="mt-12">
+          <h2 className="text-xl font-semibold mb-4">Related Products</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {relatedProducts.map((p) => (
+              <ProductCard
+                key={p.id}
+                id={p.id}
+                title={p.name}
+                price={parseFloat(p.price.toString())}
+                image={
+                  p.images && p.images.length > 0
+                    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${p.images[0]}`
+                    : "/placeholder.png"
+                }
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Mobile floating buttons */}
       <div className="lg:hidden fixed bottom-0 left-0 w-full flex gap-2 p-2 bg-background border-t-2">
         <Button
           variant="outline"
           onClick={handleToggleCart}
-          disabled={cartStatus === "isAdding"}
+          disabled={cartStatus === "isAdding" || isOutOfStock}
           className={`flex-grow py-6 border-2 ${
             cartStatus === "inCart"
               ? "text-red-600 bg-red-50 border-red-600 hover:text-red-600 hover:bg-red-50"

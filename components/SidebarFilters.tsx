@@ -18,6 +18,10 @@ export default function SidebarFilters() {
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([10, 150]);
 
+  const [categories, setCategories] = useState<string[]>([]);
+  const [colors, setColors] = useState<Array<{ name: string; hex_code?: string }>>([]);
+  const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
+
   const [openSections, setOpenSections] = useState({
     categories: true,
     sizes: true,
@@ -25,14 +29,34 @@ export default function SidebarFilters() {
     price: true,
   });
 
-  const categories = ["Hoodies", "Shirts", "Pants", "Sneakers"];
-  const sizes = ["XS", "S", "M", "L", "XL"];
-  const colors = [
-    { name: "Black", value: "#000000" },
-    { name: "White", value: "#ffffff" },
-    { name: "Blue", value: "#3b82f6" },
-    { name: "Red", value: "#ef4444" },
-  ];
+  useEffect(() => {
+    fetchCategories();
+    fetchColors();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const response = await fetch("/api/admin/categories");
+      if (response.ok) {
+        const data = await response.json();
+        setCategories(data.map((cat: any) => cat.name));
+      }
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    }
+  };
+
+  const fetchColors = async () => {
+    try {
+      const response = await fetch("/api/admin/colors");
+      if (response.ok) {
+        const data = await response.json();
+        setColors(data.map((color: any) => ({ name: color.name, hex_code: color.hex_code })));
+      }
+    } catch (error) {
+      console.error("Error fetching colors:", error);
+    }
+  };
 
   const toggleSelection = (list: string[], setList: (v: string[]) => void, item: string) => {
     setList(list.includes(item) ? list.filter((i) => i !== item) : [...list, item]);
@@ -42,7 +66,6 @@ export default function SidebarFilters() {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // 🧠 Load initial state from URL
   useEffect(() => {
     const cat = searchParams.get("category")?.split(",") ?? [];
     const siz = searchParams.get("size")?.split(",") ?? [];
@@ -56,7 +79,6 @@ export default function SidebarFilters() {
     if (!isNaN(pmin) && !isNaN(pmax)) setPriceRange([pmin, pmax]);
   }, [searchParams]);
 
-  // 🧩 Apply filters — keep unrelated params intact
   const applyFilters = () => {
     const params = new URLSearchParams(searchParams.toString());
 
@@ -83,7 +105,6 @@ export default function SidebarFilters() {
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  // 🧹 Clear only filter-related params
   const clearAllFilters = () => {
     const params = new URLSearchParams(searchParams.toString());
     ["category", "size", "color", "price_min", "price_max"].forEach((key) =>
@@ -182,10 +203,12 @@ export default function SidebarFilters() {
                     className="flex items-center gap-2"
                     onClick={() => toggleSelection(selectedColors, setSelectedColors, color.name)}
                   >
-                    <span
-                      className="w-4 h-4 rounded-full border"
-                      style={{ backgroundColor: color.value }}
-                    />
+                    {color.hex_code && (
+                      <span
+                        className="w-4 h-4 border rounded-full"
+                        style={{ backgroundColor: color.hex_code }}
+                      />
+                    )}
                     {color.name}
                   </Button>
                 ))}
@@ -212,8 +235,8 @@ export default function SidebarFilters() {
                   onValueChange={(v) => setPriceRange(v as [number, number])}
                 />
                 <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                  <span>${priceRange[0]}</span>
-                  <span>${priceRange[1]}</span>
+                  <span>GHC{priceRange[0]}</span>
+                  <span>GHC{priceRange[1]}</span>
                 </div>
               </div>
             )}

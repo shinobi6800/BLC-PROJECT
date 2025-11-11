@@ -22,6 +22,7 @@ export default function EditProductForm({ product, onProductUpdated }: { product
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (product) {
@@ -32,9 +33,27 @@ export default function EditProductForm({ product, onProductUpdated }: { product
   }, [product]);
 
   const handleSubmit = async () => {
+    let imageUrl = product.images[0];
+
+    if (imageFile) {
+      const { data: imageData, error: imageError } = await supabase.storage
+        .from("products")
+        .upload(`public/${imageFile.name}`, imageFile, { upsert: true });
+
+      if (imageError) {
+        console.error("Error uploading image:", imageError);
+        return;
+      }
+
+      const { data: publicUrl } = supabase.storage
+        .from("products")
+        .getPublicUrl(imageData.path);
+      imageUrl = publicUrl.publicUrl;
+    }
+
     const { data, error } = await supabase
-      .from("Products")
-      .update({ name, price: parseFloat(price), description })
+      .from("products")
+      .update({ name, price: parseFloat(price), description, images: [imageUrl] })
       .eq("id", product.id)
       .select();
 
@@ -90,6 +109,17 @@ export default function EditProductForm({ product, onProductUpdated }: { product
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              className="col-span-3"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="image" className="text-right">
+              Image
+            </Label>
+            <Input
+              id="image"
+              type="file"
+              onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)}
               className="col-span-3"
             />
           </div>

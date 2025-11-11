@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,25 +14,59 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { createClient } from "@/lib/supabase/client";
 
 export default function AddProductForm({ onProductAdded }: { onProductAdded: () => void }) {
-  const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   const handleSubmit = async () => {
-    const { data, error } = await supabase
-      .from("Products")
-      .insert([{ name, price: parseFloat(price), description }])
-      .select();
+    if (!imageFile) {
+      console.error("No image selected");
+      return;
+    }
 
-    if (error) {
+    try {
+      const supabase = createClient();
+      const { data: imageData, error: imageError } = await supabase.storage
+        .from("products")
+        .upload(`public/${imageFile.name}`, imageFile);
+
+      if (imageError) {
+        console.error("Error uploading image:", imageError);
+        return;
+      }
+
+      const { data: imageUrl } = supabase.storage
+        .from("products")
+        .getPublicUrl(imageData.path);
+
+      const response = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          price: parseFloat(price),
+          description,
+          images: [imageUrl.publicUrl],
+        }),
+      });
+
+      if (response.ok) {
+        onProductAdded();
+        setOpen(false);
+        setName("");
+        setPrice("");
+        setDescription("");
+        setImageFile(null);
+      } else {
+        console.error("Error adding product:", await response.text());
+      }
+    } catch (error) {
       console.error("Error adding product:", error);
-    } else {
-      onProductAdded();
-      setOpen(false);
     }
   };
 
@@ -81,6 +114,17 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              className="col-span-3"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="image" className="text-right">
+              Image
+            </Label>
+            <Input
+              id="image"
+              type="file"
+              onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)}
               className="col-span-3"
             />
           </div>
