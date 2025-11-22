@@ -13,6 +13,13 @@ interface StockItem {
     colors: { name: string; hex_code: string | null } | null;
 }
 
+interface PostBody {
+  product_id: string;
+  size: string;
+  color_id: string;
+  quantity: number;
+}
+
 // GET all stock
 export async function GET() {
   try {
@@ -29,7 +36,7 @@ export async function GET() {
     if (error) throw error
 
     // Transform the data to match the expected format
-    const formattedStock = (stock || []).map((item: StockItem) => ({
+    const formattedStock = (stock as StockItem[] || []).map((item) => ({
       ...item,
       product_name: item.products?.name,
       color_name: item.colors?.name,
@@ -48,7 +55,7 @@ export async function POST(request: NextRequest) {
   try {
     await requireAdmin()
     const supabase = await createClient()
-    const body = await request.json()
+    const body: PostBody = await request.json()
     const { product_id, size, color_id, quantity } = body
 
     if (!product_id || !size || !color_id) {
@@ -69,7 +76,7 @@ export async function POST(request: NextRequest) {
       // Update existing stock
       const { data: updated, error: updateError } = await supabase
         .from("stock")
-        .update({ quantity: parseInt(quantity) })
+        .update({ quantity: parseInt(quantity.toString()) })
         .eq("product_id", product_id)
         .eq("size", size)
         .eq("color_id", color_id)
@@ -82,7 +89,7 @@ export async function POST(request: NextRequest) {
       // Insert new stock
       const { data: inserted, error: insertError } = await supabase
         .from("stock")
-        .insert([{ product_id, size, color_id, quantity: parseInt(quantity) }])
+        .insert([{ product_id, size, color_id, quantity: parseInt(quantity.toString()) }])
         .select()
         .single()
 
@@ -92,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status: 201 })
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("POST stock error:", error)

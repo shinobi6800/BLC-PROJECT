@@ -64,7 +64,7 @@ export default function StockManager() {
     try {
       const response = await fetch("/api/admin/stock");
       if (response.ok) {
-        const data = await response.json();
+        const data: Stock[] = await response.json();
         setStock(data);
       }
     } catch (error) {
@@ -78,7 +78,7 @@ export default function StockManager() {
     try {
       const response = await fetch("/api/admin/products");
       if (response.ok) {
-        const data = await response.json();
+        const data: Product[] = await response.json();
         setProducts(data);
       }
     } catch (error) {
@@ -90,7 +90,7 @@ export default function StockManager() {
     try {
       const response = await fetch("/api/admin/colors");
       if (response.ok) {
-        const data = await response.json();
+        const data: Color[] = await response.json();
         setColors(data);
       }
     } catch (error) {

@@ -2,6 +2,15 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { requireAdmin } from "@/lib/supabase/admin"
 
+interface PutBody {
+  name?: string;
+  description?: string;
+  price?: number;
+  images?: string[];
+  is_active?: boolean;
+  categoryIds?: string[];
+}
+
 // GET single product
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -27,14 +36,14 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
     return NextResponse.json({
       ...product,
-      category_ids: categories?.map((c) => c.category_id) || [],
-      category_names: categories?.map((c) => {
+      category_ids: categories?.map((c: {category_id: string}) => c.category_id) || [],
+      category_names: categories?.map((c: {categories: {name: string} | {name: string}[] | null}) => {
         const cat = c.categories
         return Array.isArray(cat) ? cat[0]?.name : (cat as { name: string } | null)?.name
       }).filter(Boolean) || [],
     })
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("GET product error:", error)
@@ -48,13 +57,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     await requireAdmin()
     const supabase = await createClient()
     const { id } = await params
-    const body = await request.json()
+    const body: PutBody = await request.json()
     const { name, description, price, images, is_active, categoryIds } = body
 
     const updates: Record<string, string | number | boolean | string[]> = {}
     if (name !== undefined) updates.name = name
     if (description !== undefined) updates.description = description
-    if (price !== undefined) updates.price = parseFloat(price)
+    if (price !== undefined) updates.price = parseFloat(price.toString())
     if (images !== undefined) updates.images = images
     if (is_active !== undefined) updates.is_active = is_active
 
@@ -87,7 +96,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     return NextResponse.json(product)
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("PUT product error:", error)
@@ -110,7 +119,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
 
     return NextResponse.json({ message: "Product deleted successfully" })
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("DELETE product error:", error)

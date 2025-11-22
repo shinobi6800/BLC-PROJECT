@@ -20,6 +20,13 @@ interface CartItem {
     } | null;
 }
 
+interface PostBody {
+  product_id: string;
+  size: string;
+  color_id: string;
+  quantity: number;
+}
+
 // GET user's cart
 export async function GET() {
   try {
@@ -45,7 +52,7 @@ export async function GET() {
 
     if (error) throw error;
 
-    const formattedCart = (cart || []).map((item: CartItem) => ({
+    const formattedCart = (cart as CartItem[] || []).map((item) => ({
       ...item,
       product_name: item.products?.name,
       price: item.products?.price,
@@ -73,7 +80,7 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
-    const body = await request.json();
+    const body: PostBody = await request.json();
     const { product_id, size, color_id, quantity } = body;
 
     if (!product_id || !size || !color_id || !quantity) {

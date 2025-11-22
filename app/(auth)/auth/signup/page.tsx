@@ -31,16 +31,20 @@ export default function SignupPage() {
         throw new Error("Passwords do not match");
       }
 
-      const { error: signupError } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email,
         password,
       });
 
-      if (signupError) throw signupError;
+      if (error) throw error;
 
       setOtpSent(true);
     } catch (err) {
-      setError((err as Error).message || "Failed to send OTP");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to send OTP");
+      }
     } finally {
       setLoading(false);
     }
@@ -63,7 +67,11 @@ export default function SignupPage() {
       router.push("/");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "Invalid OTP");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Invalid OTP");
+      }
     } finally {
       setLoading(false);
     }

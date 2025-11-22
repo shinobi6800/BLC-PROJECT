@@ -42,7 +42,7 @@ export default function CategoriesManager() {
     try {
       const response = await fetch("/api/admin/categories");
       if (response.ok) {
-        const data = await response.json();
+        const data: Category[] = await response.json();
         setCategories(data);
       }
     } catch (error) {

@@ -35,7 +35,7 @@ export default function TransactionsManager() {
     try {
       const response = await fetch("/api/admin/analytics");
       if (response.ok) {
-        const data = await response.json();
+        const data: { recentTransactions: Transaction[] } = await response.json();
         setTransactions(data.recentTransactions || []);
       }
     } catch (error) {

@@ -2,6 +2,68 @@ import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { requireAdmin } from "@/lib/supabase/admin"
 
+// Define interfaces for the data shapes
+interface MonthTransaction {
+  total_price: number;
+}
+
+interface CartData {
+  user_id: string;
+}
+
+interface AllTransaction {
+  product_id: string;
+  quantity: number;
+  products: { name: string }[];
+}
+
+interface CartItem {
+  product_id: string;
+  products: { name: string }[] | null;
+}
+
+interface SizeData {
+  size: string;
+}
+
+interface TransactionColor {
+  color_id: string;
+  colors: { name: string }[] | null;
+}
+
+interface TransactionProduct {
+  product_id: string;
+  products: {
+    product_categories: {
+      categories: {
+        name: string;
+      }[];
+    }[];
+  }[];
+}
+
+interface PriceData {
+  unit_price: number;
+  quantity: number;
+}
+
+interface RecentTransaction {
+  id: string;
+  user_id: string;
+  product_id: string;
+  size: string;
+  color_id: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  paystack_id: string | null;
+  created_at: string;
+  products: { name: string } | null;
+  users: { email: string } | null;
+  colors: { name: string } | null;
+}
+
+
 // GET analytics data
 export async function GET() {
   try {
@@ -22,7 +84,7 @@ export async function GET() {
 
     const totalPurchases = {
       count: monthTransactions?.length || 0,
-      revenue: monthTransactions?.reduce((sum, t) => sum + parseFloat(t.total_price.toString()), 0) || 0,
+      revenue: monthTransactions?.reduce((sum, t: MonthTransaction) => sum + parseFloat(t.total_price.toString()), 0) || 0,
     }
 
     // Total purchases (all time)
@@ -33,7 +95,7 @@ export async function GET() {
       .from("cart")
       .select("user_id", { count: "exact" })
 
-    const uniqueUsers = new Set(cartData?.map((c) => c.user_id) || []).size
+    const uniqueUsers = new Set((cartData as CartData[])?.map((c) => c.user_id) || []).size
     const cartStats = {
       total_items: cartCount || 0,
       unique_users: uniqueUsers,
@@ -45,7 +107,7 @@ export async function GET() {
       .select("product_id, quantity, products(name)")
 
     const productPurchaseMap = new Map<string, { id: string; name: string; count: number; quantity: number }>()
-    allTransactions?.forEach((t: { product_id: string; quantity: number; products: { name: string }[] }) => {
+    allTransactions?.forEach((t: AllTransaction) => {
       const productId = t.product_id
       const productName = t.products[0]?.name || "Unknown"
       const existing = productPurchaseMap.get(productId) || { id: productId, name: productName, count: 0, quantity: 0 }
@@ -70,9 +132,9 @@ export async function GET() {
     const { data: cartItems } = await supabase.from("cart").select("product_id, products(name)")
 
     const productCartMap = new Map<string, { id: string; name: string; count: number }>()
-    cartItems?.forEach((c: { product_id: string; products: { name: string } | null }) => {
+    cartItems?.forEach((c: CartItem) => {
       const productId = c.product_id
-      const productName = c.products?.name || "Unknown"
+      const productName = c.products?.[0]?.name || "Unknown"
       const existing = productCartMap.get(productId) || { id: productId, name: productName, count: 0 }
       productCartMap.set(productId, { ...existing, count: existing.count + 1 })
     })
@@ -89,7 +151,7 @@ export async function GET() {
     // Most demanded sizes
     const { data: sizeData } = await supabase.from("transactions").select("size")
     const sizeMap = new Map<string, number>()
-    sizeData?.forEach((t) => {
+    sizeData?.forEach((t: SizeData) => {
       sizeMap.set(t.size, (sizeMap.get(t.size) || 0) + 1)
     })
     const topSizes = Array.from(sizeMap.entries())
@@ -102,9 +164,9 @@ export async function GET() {
       .select("color_id, colors(name)")
 
     const colorMap = new Map<string, { name: string; count: number }>()
-    transactionColors?.forEach((t: { color_id: string; colors: { name: string } | null }) => {
+    transactionColors?.forEach((t: TransactionColor) => {
       const colorId = t.color_id
-      const colorName = t.colors?.name || "Unknown"
+      const colorName = t.colors?.[0]?.name || "Unknown"
       colorMap.set(colorId, { name: colorName, count: (colorMap.get(colorId)?.count || 0) + 1 })
     })
     const topColors = Array.from(colorMap.values())
@@ -118,11 +180,15 @@ export async function GET() {
       .select("product_id, products!inner(product_categories(categories(name)))")
 
     const categoryMap = new Map<string, number>()
-    transactionProducts?.forEach((tp: { products: { product_categories: { categories: { name: string } | null }[] } | null }) => {
-      const categories = tp.products?.product_categories || []
-      categories.forEach((pc: { categories: { name: string } | null }) => {
-        const categoryName = pc.categories?.name || "Unknown"
-        categoryMap.set(categoryName, (categoryMap.get(categoryName) || 0) + 1)
+    transactionProducts?.forEach((tp: TransactionProduct) => {
+      tp.products.forEach(p => {
+        p.product_categories.forEach(pc => {
+          pc.categories.forEach(cat => {
+            if (cat.name) {
+              categoryMap.set(cat.name, (categoryMap.get(cat.name) || 0) + 1)
+            }
+          })
+        })
       })
     })
     const topCategories = Array.from(categoryMap.entries())
@@ -133,7 +199,7 @@ export async function GET() {
     const { data: priceData } = await supabase.from("transactions").select("unit_price, quantity")
 
     const priceRangeMap = new Map<string, { count: number; total_quantity: number }>()
-    priceData?.forEach((t) => {
+    priceData?.forEach((t: PriceData) => {
       const price = parseFloat(t.unit_price.toString())
       let range = "Over $200"
       if (price < 50) range = "Under $50"
@@ -151,35 +217,17 @@ export async function GET() {
           ...data,
         }))
     
-        interface RecentTransaction {
-            id: string;
-            user_id: string;
-            product_id: string;
-            size: string;
-            color_id: string;
-            quantity: number;
-            unit_price: number;
-            total_price: number;
-            paystack_id: string | null;
-            created_at: string;
-            products: { name: string } | null;
-            users: { email: string } | null;
-            colors: { name: string } | null;
-        }
         // Recent transactions
         const { data: recentTransactionsData } = await supabase
           .from("transactions")
-          .select(`
-            *,
-            products(name),
-            users(email),
-            colors(name)
-          `)
+          .select(
+            "*, products(name), users(email), colors(name)"
+          )
           .order("created_at", { ascending: false })
           .limit(20)
     
         const recentTransactions =
-          recentTransactionsData?.map((t: RecentTransaction) => ({
+          (recentTransactionsData as RecentTransaction[])?.map((t) => ({
             ...t,
             product_name: t.products?.name,
             email: t.users?.email,
@@ -201,7 +249,7 @@ export async function GET() {
       recentTransactions,
     })
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("GET analytics error:", error)

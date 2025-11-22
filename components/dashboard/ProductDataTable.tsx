@@ -20,6 +20,8 @@ interface Product {
   price: number;
   is_active: boolean;
   created_at: string;
+  description: string;
+  images: string[];
 }
 
 export default function ProductDataTable() {

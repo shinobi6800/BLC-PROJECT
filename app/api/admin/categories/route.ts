@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("POST category error:", error)

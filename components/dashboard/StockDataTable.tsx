@@ -17,7 +17,7 @@ interface StockItem {
   color: string;
   Products: {
     name: string;
-  };
+  }[];
 }
 
 export default function StockDataTable() {
@@ -38,7 +38,7 @@ export default function StockDataTable() {
       if (error) {
         console.error("Error fetching stock:", error);
       } else {
-        setStock(data);
+        setStock(data as StockItem[]);
       }
     };
 
@@ -58,7 +58,7 @@ export default function StockDataTable() {
       <TableBody>
         {stock.map((item, index) => (
           <TableRow key={index}>
-            <TableCell>{item.Products.name}</TableCell>
+            <TableCell>{item.Products[0].name}</TableCell>
             <TableCell>{item.size}</TableCell>
             <TableCell>{item.color}</TableCell>
             <TableCell>{item.quantity}</TableCell>

@@ -32,7 +32,7 @@ export default function ProductsManager() {
     try {
       const response = await fetch("/api/admin/products");
       if (response.ok) {
-        const data = await response.json();
+        const data: Product[] = await response.json();
         setProducts(data);
       }
     } catch (error) {

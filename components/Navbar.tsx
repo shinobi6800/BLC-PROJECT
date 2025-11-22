@@ -55,14 +55,14 @@ export default function Navbar() {
         if (userProfile) {
           setUser({
             name: authUser.email?.split("@")[0] || "User",
-            email: userProfile.email || authUser.email,
+            email: userProfile.email || authUser.email || "",
             is_admin: userProfile.is_admin || false,
           });
           setIsAdmin(userProfile.is_admin || false);
         } else {
           setUser({
             name: authUser.email?.split("@")[0] || "User",
-            email: authUser.email,
+            email: authUser.email ?? "",
             is_admin: false,
           });
         }

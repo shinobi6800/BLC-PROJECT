@@ -2,6 +2,25 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/supabase/admin";
 
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  is_active: boolean;
+  category_names: string[] | null;
+  created_at: string;
+  description: string;
+  images: string[];
+}
+
+interface PostBody {
+  name: string;
+  description?: string;
+  price: number;
+  images?: string[];
+  categoryIds?: string[];
+}
+
 // GET all products
 export async function GET() {
   try {
@@ -17,7 +36,7 @@ export async function GET() {
 
     // Get categories for each product
     const productsWithCategories = await Promise.all(
-      (products || []).map(async (product) => {
+      (products || []).map(async (product: Product) => {
         const { data: categories } = await supabase
           .from("product_categories")
           .select("category_id, categories(name)")
@@ -25,10 +44,10 @@ export async function GET() {
 
         return {
           ...product,
-          category_ids: categories?.map((c) => c.category_id) || [],
+          category_ids: categories?.map((c: { category_id: string }) => c.category_id) || [],
           category_names:
             categories
-              ?.map((c) => {
+              ?.map((c: { categories: { name: string } | { name: string }[] | null }) => {
                 const cat = c.categories
                 return Array.isArray(cat) ? cat[0]?.name : (cat as { name: string } | null)?.name
               })
@@ -39,7 +58,7 @@ export async function GET() {
 
     return NextResponse.json(productsWithCategories);
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("GET products error:", error);
@@ -56,7 +75,7 @@ export async function POST(request: NextRequest) {
     await requireAdmin();
     const supabase = await createClient();
 
-    const body = await request.json();
+    const body: PostBody = await request.json();
     const { name, description, price, images, categoryIds } = body;
 
     if (!name || !price) {
@@ -73,7 +92,7 @@ export async function POST(request: NextRequest) {
         {
           name,
           description: description || "",
-          price: parseFloat(price),
+          price: parseFloat(price.toString()),
           images: images || [],
         },
       ])
@@ -98,7 +117,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(product, { status: 201 });
   } catch (error) {
-    if ((error as Error).message === "Admin access required") {
+    if (error instanceof Error && error.message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("POST product error:", error);

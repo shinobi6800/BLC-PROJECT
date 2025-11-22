@@ -238,7 +238,7 @@ export default function ProductPage() {
       });
 
       if (response.ok) {
-        const item = await response.json();
+        const item: CartItem = await response.json();
         console.log("[ProductPage] add to cart response:", item);
         setCartStatus("inCart");
         setCartItemId(item.id);

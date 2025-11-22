@@ -2,6 +2,12 @@ import { type NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { getCurrentUserId } from "@/lib/supabase/admin"
 
+interface PutBody {
+  quantity?: number;
+  size?: string;
+  color_id?: string;
+}
+
 // PUT update cart item
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -13,7 +19,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const supabase = await createClient();
-    const body = await request.json();
+    const body: PutBody = await request.json();
     const { quantity, size, color_id } = body;
 
     const updates: Record<string, string | number> = {};
@@ -46,7 +52,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 // DELETE remove from cart
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
     const userId = await getCurrentUserId()

@@ -30,7 +30,11 @@ export default function LoginPage() {
       router.push("/");
       router.refresh();
     } catch (err) {
-      setError((err as Error).message || "Invalid email or password");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("An unknown error occurred");
+      }
     } finally {
       setLoading(false);
     }

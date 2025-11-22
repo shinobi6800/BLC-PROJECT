@@ -43,7 +43,7 @@ export default function ColorsManager() {
     try {
       const response = await fetch("/api/admin/colors");
       if (response.ok) {
-        const data = await response.json();
+        const data: Color[] = await response.json();
         setColors(data);
       }
     } catch (error) {
