@@ -38,8 +38,8 @@ export async function GET() {
     );
 
     return NextResponse.json(productsWithCategories);
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("GET products error:", error);
@@ -97,8 +97,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(product, { status: 201 });
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     console.error("POST product error:", error);

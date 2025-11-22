@@ -16,7 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export default function EditProductForm({ product, onProductUpdated }: { product: any, onProductUpdated: () => void }) {
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  images: string[];
+}
+
+export default function EditProductForm({ product, onProductUpdated }: { product: Product, onProductUpdated: () => void }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -27,7 +35,7 @@ export default function EditProductForm({ product, onProductUpdated }: { product
   useEffect(() => {
     if (product) {
       setName(product.name);
-      setPrice(product.price);
+      setPrice(product.price.toString());
       setDescription(product.description);
     }
   }, [product]);
@@ -51,7 +59,7 @@ export default function EditProductForm({ product, onProductUpdated }: { product
       imageUrl = publicUrl.publicUrl;
     }
 
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("products")
       .update({ name, price: parseFloat(price), description, images: [imageUrl] })
       .eq("id", product.id)

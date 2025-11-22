@@ -45,9 +45,9 @@ export async function GET() {
       .select("product_id, quantity, products(name)")
 
     const productPurchaseMap = new Map<string, { id: string; name: string; count: number; quantity: number }>()
-    allTransactions?.forEach((t: any) => {
+    allTransactions?.forEach((t: { product_id: string; quantity: number; products: { name: string }[] }) => {
       const productId = t.product_id
-      const productName = t.products?.name || "Unknown"
+      const productName = t.products[0]?.name || "Unknown"
       const existing = productPurchaseMap.get(productId) || { id: productId, name: productName, count: 0, quantity: 0 }
       productPurchaseMap.set(productId, {
         ...existing,
@@ -70,7 +70,7 @@ export async function GET() {
     const { data: cartItems } = await supabase.from("cart").select("product_id, products(name)")
 
     const productCartMap = new Map<string, { id: string; name: string; count: number }>()
-    cartItems?.forEach((c: any) => {
+    cartItems?.forEach((c: { product_id: string; products: { name: string } | null }) => {
       const productId = c.product_id
       const productName = c.products?.name || "Unknown"
       const existing = productCartMap.get(productId) || { id: productId, name: productName, count: 0 }
@@ -102,7 +102,7 @@ export async function GET() {
       .select("color_id, colors(name)")
 
     const colorMap = new Map<string, { name: string; count: number }>()
-    transactionColors?.forEach((t: any) => {
+    transactionColors?.forEach((t: { color_id: string; colors: { name: string } | null }) => {
       const colorId = t.color_id
       const colorName = t.colors?.name || "Unknown"
       colorMap.set(colorId, { name: colorName, count: (colorMap.get(colorId)?.count || 0) + 1 })
@@ -118,9 +118,9 @@ export async function GET() {
       .select("product_id, products!inner(product_categories(categories(name)))")
 
     const categoryMap = new Map<string, number>()
-    transactionProducts?.forEach((tp: any) => {
+    transactionProducts?.forEach((tp: { products: { product_categories: { categories: { name: string } | null }[] } | null }) => {
       const categories = tp.products?.product_categories || []
-      categories.forEach((pc: any) => {
+      categories.forEach((pc: { categories: { name: string } | null }) => {
         const categoryName = pc.categories?.name || "Unknown"
         categoryMap.set(categoryName, (categoryMap.get(categoryName) || 0) + 1)
       })
@@ -146,33 +146,48 @@ export async function GET() {
         total_quantity: existing.total_quantity + t.quantity,
       })
     })
-    const priceRanges = Array.from(priceRangeMap.entries()).map(([price_range, data]) => ({
-      price_range,
-      ...data,
-    }))
-
-    // Recent transactions
-    const { data: recentTransactionsData } = await supabase
-      .from("transactions")
-      .select(`
-        *,
-        products(name),
-        users(email),
-        colors(name)
-      `)
-      .order("created_at", { ascending: false })
-      .limit(20)
-
-    const recentTransactions =
-      recentTransactionsData?.map((t: any) => ({
-        ...t,
-        product_name: t.products?.name,
-        email: t.users?.email,
-        color_name: t.colors?.name,
-      })) || []
-
-    return NextResponse.json({
-      totalPurchases: {
+        const priceRanges = Array.from(priceRangeMap.entries()).map(([price_range, data]) => ({
+          price_range,
+          ...data,
+        }))
+    
+        interface RecentTransaction {
+            id: string;
+            user_id: string;
+            product_id: string;
+            size: string;
+            color_id: string;
+            quantity: number;
+            unit_price: number;
+            total_price: number;
+            paystack_id: string | null;
+            created_at: string;
+            products: { name: string } | null;
+            users: { email: string } | null;
+            colors: { name: string } | null;
+        }
+        // Recent transactions
+        const { data: recentTransactionsData } = await supabase
+          .from("transactions")
+          .select(`
+            *,
+            products(name),
+            users(email),
+            colors(name)
+          `)
+          .order("created_at", { ascending: false })
+          .limit(20)
+    
+        const recentTransactions =
+          recentTransactionsData?.map((t: RecentTransaction) => ({
+            ...t,
+            product_name: t.products?.name,
+            email: t.users?.email,
+            color_name: t.colors?.name,
+          })) || []
+    
+        return NextResponse.json({
+          totalPurchases: {
         ...totalPurchases,
         allTimeCount: allTimeCount || 0,
       },
@@ -185,8 +200,8 @@ export async function GET() {
       priceRanges,
       recentTransactions,
     })
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("GET analytics error:", error)

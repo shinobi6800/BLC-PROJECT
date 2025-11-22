@@ -2,8 +2,26 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserId } from "@/lib/supabase/admin";
 
+interface CartItem {
+    id: string;
+    user_id: string;
+    product_id: string;
+    size: string;
+    color_id: string;
+    quantity: number;
+    created_at: string;
+    products: {
+        name: string;
+        price: number;
+        images: string[];
+    } | null;
+    colors: {
+        name: string;
+    } | null;
+}
+
 // GET user's cart
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const userId = await getCurrentUserId();
 
@@ -27,7 +45,7 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error;
 
-    const formattedCart = (cart || []).map((item: any) => ({
+    const formattedCart = (cart || []).map((item: CartItem) => ({
       ...item,
       product_name: item.products?.name,
       price: item.products?.price,

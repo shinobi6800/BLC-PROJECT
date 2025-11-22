@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,14 @@ interface StockItem {
   quantity: number;
 }
 
+interface CartItem {
+  id: string;
+  product_id: string;
+  size: string;
+  color_id: string;
+  quantity: number;
+}
+
 export default function ProductPage() {
   const params = useParams();
   const router = useRouter();
@@ -50,18 +58,28 @@ export default function ProductPage() {
   const [cartStatus, setCartStatus] = useState<"notInCart" | "isAdding" | "inCart">("notInCart");
   const [cartItemId, setCartItemId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchProduct();
-    fetchStock();
-  }, [productId]);
-
-  useEffect(() => {
-    if (selectedSize && selectedColor && product) {
-      checkCartStatus();
+  const fetchRelatedProducts = useCallback(async (currentProduct: Product) => {
+    try {
+      const response = await fetch("/api/products");
+      if (response.ok) {
+        const products: Product[] = await response.json();
+        const related = products
+          .filter(
+            (p) =>
+              p.id !== currentProduct.id &&
+              p.category_names?.some((cat) =>
+                currentProduct.category_names?.includes(cat)
+              )
+          )
+          .slice(0, 4);
+        setRelatedProducts(related);
+      }
+    } catch (error) {
+      console.error("Error fetching related products:", error);
     }
-  }, [selectedSize, selectedColor, product]);
+  }, []);
 
-  const fetchProduct = async () => {
+  const fetchProduct = useCallback(async () => {
     try {
       const response = await fetch(`/api/products`);
       if (response.ok) {
@@ -79,9 +97,9 @@ export default function ProductPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [productId, router, fetchRelatedProducts]);
 
-  const fetchStock = async () => {
+  const fetchStock = useCallback(async () => {
     try {
       const response = await fetch(`/api/products/${productId}/stock`);
       if (response.ok) {
@@ -127,30 +145,9 @@ export default function ProductPage() {
     } catch (error) {
       console.error("Error fetching stock:", error);
     }
-  };
+  }, [productId, selectedColor, selectedSize]);
 
-  const fetchRelatedProducts = async (currentProduct: Product) => {
-    try {
-      const response = await fetch("/api/products");
-      if (response.ok) {
-        const products: Product[] = await response.json();
-        const related = products
-          .filter(
-            (p) =>
-              p.id !== currentProduct.id &&
-              p.category_names?.some((cat) =>
-                currentProduct.category_names?.includes(cat)
-              )
-          )
-          .slice(0, 4);
-        setRelatedProducts(related);
-      }
-    } catch (error) {
-      console.error("Error fetching related products:", error);
-    }
-  };
-
-  const checkCartStatus = async () => {
+  const checkCartStatus = useCallback(async () => {
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -159,10 +156,10 @@ export default function ProductPage() {
     try {
       const response = await fetch("/api/cart");
       if (response.ok) {
-        const cartItems = await response.json();
+        const cartItems: CartItem[] = await response.json();
         console.log("[ProductPage] cart items for status check:", cartItems);
         const item = cartItems.find(
-          (item: any) =>
+          (item: CartItem) =>
             item.product_id === productId &&
             item.size === selectedSize &&
             item.color_id === selectedColor
@@ -179,7 +176,19 @@ export default function ProductPage() {
     } catch (error) {
       console.error("Error checking cart:", error);
     }
-  };
+  }, [supabase, productId, selectedSize, selectedColor]);
+
+  useEffect(() => {
+    fetchProduct();
+    fetchStock();
+  }, [productId, fetchProduct, fetchStock]);
+
+  useEffect(() => {
+    if (selectedSize && selectedColor && product) {
+      checkCartStatus();
+    }
+  }, [selectedSize, selectedColor, product, checkCartStatus]);
+
 
   const handleToggleCart = async () => {
     const {

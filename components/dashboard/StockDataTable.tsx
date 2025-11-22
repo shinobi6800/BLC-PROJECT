@@ -11,9 +11,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+interface StockItem {
+  quantity: number;
+  size: string;
+  color: string;
+  Products: {
+    name: string;
+  };
+}
+
 export default function StockDataTable() {
   const supabase = createClient();
-  const [stock, setStock] = useState<any[]>([]);
+  const [stock, setStock] = useState<StockItem[]>([]);
 
   useEffect(() => {
     const fetchStock = async () => {

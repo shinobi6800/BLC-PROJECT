@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -14,16 +14,17 @@ interface ProductCardProps {
   price: number;
 }
 
+interface CartItem {
+  id: string;
+  product_id: string;
+}
+
 export default function ProductCard({ id, title, price, image }: ProductCardProps) {
   const supabase = createClient();
   const [isInCart, setIsInCart] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
 
-  useEffect(() => {
-    checkCartStatus();
-  }, [id]);
-
-  const checkCartStatus = async () => {
+  const checkCartStatus = useCallback(async () => {
     try {
       const {
         data: { user },
@@ -37,8 +38,8 @@ export default function ProductCard({ id, title, price, image }: ProductCardProp
 
       const response = await fetch("/api/cart");
       if (response.ok) {
-        const cartItems = await response.json();
-        const inCart = cartItems.some((item: any) => item.product_id === id);
+        const cartItems: CartItem[] = await response.json();
+        const inCart = cartItems.some((item) => item.product_id === id);
         setIsInCart(inCart);
       }
     } catch (error) {
@@ -46,7 +47,11 @@ export default function ProductCard({ id, title, price, image }: ProductCardProp
     } finally {
       setIsChecking(false);
     }
-  };
+  }, [id, supabase]);
+
+  useEffect(() => {
+    checkCartStatus();
+  }, [checkCartStatus]);
 
   const handleToggleIsInCart = async () => {
     const {
@@ -63,8 +68,8 @@ export default function ProductCard({ id, title, price, image }: ProductCardProp
         // Find and remove from cart
         const response = await fetch("/api/cart");
         if (response.ok) {
-          const cartItems = await response.json();
-          const item = cartItems.find((item: any) => item.product_id === id);
+          const cartItems: CartItem[] = await response.json();
+          const item = cartItems.find((item) => item.product_id === id);
           if (item) {
             await fetch(`/api/cart/${item.id}`, { method: "DELETE" });
             setIsInCart(false);

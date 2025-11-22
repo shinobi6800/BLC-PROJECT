@@ -18,17 +18,8 @@ interface CartItemProps {
   onUpdate: () => void;
 }
 
-export default function CartItem({
-  id,
-  productId,
-  title,
-  image,
-  price,
-  color,
-  size,
-  quantity,
-  onUpdate,
-}: CartItemProps) {
+export default function CartItem(props: CartItemProps) {
+  const { id, title, image, price, color, size, quantity, onUpdate } = props;
   const subtotal = (price * quantity).toFixed(2);
 
   const handleQuantityChange = async (newQuantity: number) => {

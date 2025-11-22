@@ -13,8 +13,19 @@ import AddProductForm from "@/components/dashboard/AddProductForm";
 import EditProductForm from "@/components/dashboard/EditProductForm";
 import DeleteProductAlert from "@/components/dashboard/DeleteProductAlert";
 
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  is_active: boolean;
+  category_names: string[] | null;
+  created_at: string;
+  description: string;
+  images: string[];
+}
+
 export default function ProductsManager() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchProducts = useCallback(async () => {

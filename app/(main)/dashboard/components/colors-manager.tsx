@@ -22,8 +22,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+interface Color {
+  id: string;
+  name: string;
+  hex_code: string | null;
+  created_at: string;
+}
+
 export default function ColorsManager() {
-  const [colors, setColors] = useState<any[]>([]);
+  const [colors, setColors] = useState<Color[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({ name: "", hex_code: "" });

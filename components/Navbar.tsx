@@ -24,12 +24,18 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 
+interface User {
+  name: string;
+  email: string;
+  is_admin: boolean;
+}
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
 
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [cartCount, setCartCount] = useState(0);
@@ -89,7 +95,7 @@ export default function Navbar() {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [supabase]);
 
   const [isSearchMenuOpen, setIsSearchMenuOpen] = useState(false);
   const [filters, setFilters] = useState({ category: "", search: "" });
@@ -102,7 +108,7 @@ export default function Navbar() {
         const response = await fetch("/api/admin/categories");
         if (response.ok) {
           const data = await response.json();
-          setCategories(data.map((cat: any) => cat.name));
+          setCategories(data.map((cat: { name: string }) => cat.name));
         }
       } catch (error) {
         console.error("Error fetching categories:", error);

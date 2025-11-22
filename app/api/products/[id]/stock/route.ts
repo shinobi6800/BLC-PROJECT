@@ -3,6 +3,16 @@ import { type NextRequest, NextResponse } from "next/server"
 export const revalidate = 30;
 import { createClient } from "@/lib/supabase/server"
 
+interface StockItem {
+    id: string;
+    product_id: string;
+    size: string;
+    color_id: string;
+    quantity: number;
+    created_at: string;
+    colors: { name: string; hex_code: string | null } | null;
+}
+
 // GET stock for a specific product
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -21,7 +31,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
     if (error) throw error
 
-    const formattedStock = (stock || []).map((item: any) => ({
+    const formattedStock = (stock || []).map((item: StockItem) => ({
       ...item,
       color_name: item.colors?.name,
       hex_code: item.colors?.hex_code,

@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-export default function DeleteProductAlert({ productId, onProductDeleted }: { productId: any, onProductDeleted: () => void }) {
+export default function DeleteProductAlert({ productId, onProductDeleted }: { productId: string, onProductDeleted: () => void }) {
   const supabase = createClient();
 
   const handleDelete = async () => {

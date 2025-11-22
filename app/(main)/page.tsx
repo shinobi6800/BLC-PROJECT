@@ -44,8 +44,6 @@ export default function Home() {
   const filteredProducts = products.filter((product) => {
     const search = searchParams.get("search");
     const category = searchParams.get("category");
-    const size = searchParams.get("size");
-    const color = searchParams.get("color");
     const priceMin = Number(searchParams.get("price_min"));
     const priceMax = Number(searchParams.get("price_max"));
 

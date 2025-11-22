@@ -45,8 +45,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(color, { status: 201 })
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("POST color error:", error)

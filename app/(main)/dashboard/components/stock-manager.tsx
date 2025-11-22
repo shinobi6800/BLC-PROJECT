@@ -22,11 +22,30 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+interface Stock {
+  id: string;
+  product_name: string;
+  size: string;
+  color_name: string;
+  hex_code: string | null;
+  quantity: number;
+}
+
+interface Product {
+  id: string;
+  name: string;
+}
+
+interface Color {
+  id: string;
+  name: string;
+}
+
 export default function StockManager() {
-  const [stock, setStock] = useState<any[]>([]);
+  const [stock, setStock] = useState<Stock[]>([]);
   const [loading, setLoading] = useState(true);
-  const [products, setProducts] = useState<any[]>([]);
-  const [colors, setColors] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [colors, setColors] = useState<Color[]>([]);
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     product_id: "",

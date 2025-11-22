@@ -80,14 +80,34 @@ export async function POST(request: NextRequest) {
     await supabase.from("cart").delete().eq("user_id", userId)
 
     return NextResponse.json({ transactions, message: "Purchase successful" }, { status: 201 })
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST transaction error:", error)
-    return NextResponse.json({ error: error.message || "Failed to create transaction" }, { status: 500 })
+    return NextResponse.json({ error: (error as Error).message || "Failed to create transaction" }, { status: 500 })
   }
 }
 
+
+interface Transaction {
+    id: string;
+    user_id: string;
+    product_id: string;
+    size: string;
+    color_id: string;
+    quantity: number;
+    unit_price: number;
+    total_price: number;
+    paystack_id: string | null;
+    created_at: string;
+    products: {
+        name: string;
+    } | null;
+    colors: {
+        name: string;
+    } | null;
+}
+
 // GET user transactions
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const userId = await getCurrentUserId()
     if (!userId) {
@@ -107,7 +127,7 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error
 
-    const formattedTransactions = (transactions || []).map((t: any) => ({
+    const formattedTransactions = (transactions || []).map((t: Transaction) => ({
       ...t,
       product_name: t.products?.name,
       color_name: t.colors?.name,

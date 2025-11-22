@@ -39,7 +39,7 @@ export default function SidebarFilters() {
       const response = await fetch("/api/admin/categories");
       if (response.ok) {
         const data = await response.json();
-        setCategories(data.map((cat: any) => cat.name));
+        setCategories(data.map((cat: { name: string }) => cat.name));
       }
     } catch (error) {
       console.error("Error fetching categories:", error);
@@ -51,7 +51,7 @@ export default function SidebarFilters() {
       const response = await fetch("/api/admin/colors");
       if (response.ok) {
         const data = await response.json();
-        setColors(data.map((color: any) => ({ name: color.name, hex_code: color.hex_code })));
+        setColors(data.map((color: { name: string; hex_code?: string }) => ({ name: color.name, hex_code: color.hex_code })));
       }
     } catch (error) {
       console.error("Error fetching colors:", error);

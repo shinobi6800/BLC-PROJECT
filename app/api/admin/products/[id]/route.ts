@@ -33,8 +33,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
         return Array.isArray(cat) ? cat[0]?.name : (cat as { name: string } | null)?.name
       }).filter(Boolean) || [],
     })
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("GET product error:", error)
@@ -51,7 +51,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
     const { name, description, price, images, is_active, categoryIds } = body
 
-    const updates: Record<string, any> = {}
+    const updates: Record<string, string | number | boolean | string[]> = {}
     if (name !== undefined) updates.name = name
     if (description !== undefined) updates.description = description
     if (price !== undefined) updates.price = parseFloat(price)
@@ -86,8 +86,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     return NextResponse.json(product)
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("PUT product error:", error)
@@ -109,8 +109,8 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     }
 
     return NextResponse.json({ message: "Product deleted successfully" })
-  } catch (error: any) {
-    if (error.message === "Admin access required") {
+  } catch (error) {
+    if ((error as Error).message === "Admin access required") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     console.error("DELETE product error:", error)

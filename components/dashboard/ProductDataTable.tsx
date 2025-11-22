@@ -14,9 +14,17 @@ import AddProductForm from "./AddProductForm";
 import EditProductForm from "./EditProductForm";
 import DeleteProductAlert from "./DeleteProductAlert";
 
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  is_active: boolean;
+  created_at: string;
+}
+
 export default function ProductDataTable() {
   const supabase = createClient();
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
 
   const fetchProducts = useCallback(async () => {
     const { data, error } = await supabase.from("Products").select("*");

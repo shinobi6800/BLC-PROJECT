@@ -31,7 +31,7 @@ export default function SignupPage() {
         throw new Error("Passwords do not match");
       }
 
-      const { data: signupData, error: signupError } = await supabase.auth.signUp({
+      const { error: signupError } = await supabase.auth.signUp({
         email,
         password,
       });
@@ -39,8 +39,8 @@ export default function SignupPage() {
       if (signupError) throw signupError;
 
       setOtpSent(true);
-    } catch (err: any) {
-      setError(err.message || "Failed to send OTP");
+    } catch (err) {
+      setError((err as Error).message || "Failed to send OTP");
     } finally {
       setLoading(false);
     }
@@ -52,7 +52,7 @@ export default function SignupPage() {
     setError("");
 
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
+      const { error } = await supabase.auth.verifyOtp({
         email,
         token: otp,
         type: "email",
@@ -62,8 +62,8 @@ export default function SignupPage() {
 
       router.push("/");
       router.refresh();
-    } catch (err: any) {
-      setError(err.message || "Invalid OTP");
+    } catch (err) {
+      setError((err as Error).message || "Invalid OTP");
     } finally {
       setLoading(false);
     }

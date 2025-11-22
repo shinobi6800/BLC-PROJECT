@@ -16,7 +16,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json();
     const { quantity, size, color_id } = body;
 
-    const updates: Record<string, any> = {};
+    const updates: Record<string, string | number> = {};
     if (quantity !== undefined) {
       if (quantity <= 0) {
         return NextResponse.json({ error: "Quantity must be greater than 0" }, { status: 400 });

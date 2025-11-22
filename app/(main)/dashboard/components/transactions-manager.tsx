@@ -10,8 +10,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+interface Transaction {
+  id: string;
+  created_at: string;
+  username: string | null;
+  email: string | null;
+  product_name: string;
+  size: string;
+  color_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+}
+
 export default function TransactionsManager() {
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

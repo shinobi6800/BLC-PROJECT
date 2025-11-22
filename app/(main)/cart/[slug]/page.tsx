@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
@@ -62,13 +62,7 @@ export default function CartItemPage() {
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
 
-  useEffect(() => {
-    if (cartItemId) {
-      fetchData();
-    }
-  }, [cartItemId]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
@@ -79,8 +73,8 @@ export default function CartItemPage() {
       // 1. Fetch the specific cart item
       const cartResponse = await fetch(`/api/cart`);
       if (!cartResponse.ok) throw new Error("Failed to fetch cart");
-      const cartItems = await cartResponse.json();
-      const currentItem = cartItems.find((i: any) => i.id === cartItemId);
+      const cartItems: CartItemDetails[] = await cartResponse.json();
+      const currentItem = cartItems.find((i) => i.id === cartItemId);
 
       if (!currentItem) {
         router.push("/cart");
@@ -134,7 +128,13 @@ export default function CartItemPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [cartItemId, router, supabase]);
+
+  useEffect(() => {
+    if (cartItemId) {
+      fetchData();
+    }
+  }, [cartItemId, fetchData]);
 
   const fetchRelatedProducts = async (currentProduct: Product) => {
     try {
