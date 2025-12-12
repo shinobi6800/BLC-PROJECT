@@ -27,7 +27,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
@@ -53,25 +53,28 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
   }, [open]);
 
   const handleSubmit = async () => {
-    if (!imageFile) {
-      console.error("No image selected");
+    if (imageFiles.length === 0) {
+      console.error("No images selected");
       return;
     }
 
     try {
       const supabase = createClient();
-      const { data: imageData, error: imageError } = await supabase.storage
-        .from("product-images")
-        .upload(`public/${imageFile.name}`, imageFile);
+      const uploadPromises = imageFiles.map((file) =>
+        supabase.storage.from("product-images").upload(`public/${file.name}`, file)
+      );
+      const uploadResults = await Promise.all(uploadPromises);
 
-      if (imageError) {
-        console.error("Error uploading image:", imageError);
-        return;
-      }
-
-      const { data: imageUrl } = supabase.storage
-        .from("products")
-        .getPublicUrl(imageData.path);
+      const imageUrls = uploadResults.map((result) => {
+        if (result.error) {
+          console.error("Error uploading image:", result.error);
+          throw result.error;
+        }
+        const { data: imageUrl } = supabase.storage
+          .from("products")
+          .getPublicUrl(result.data.path);
+        return imageUrl.publicUrl;
+      });
 
       const response = await fetch("/api/admin/products", {
         method: "POST",
@@ -80,7 +83,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
           name,
           price: parseFloat(price),
           description,
-          images: [imageUrl.publicUrl],
+          images: imageUrls,
           categoryIds: selectedCategories,
         }),
       });
@@ -91,7 +94,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
         setName("");
         setPrice("");
         setDescription("");
-        setImageFile(null);
+        setImageFiles([]);
         setSelectedCategories([]);
       } else {
         console.error("Error adding product:", await response.text());
@@ -169,7 +172,10 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
             <Input
               id="image"
               type="file"
-              onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)}
+              multiple
+              onChange={(e) =>
+                setImageFiles(e.target.files ? Array.from(e.target.files) : [])
+              }
               className="col-span-3"
             />
           </div>

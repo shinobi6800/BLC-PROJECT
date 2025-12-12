@@ -52,7 +52,7 @@ export function MultiSelectCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("w-full justify-between", className)}
+          className={cn("w-full justify-between h-auto", className)}
         >
           <div className="flex gap-1 flex-wrap">
             {selected
