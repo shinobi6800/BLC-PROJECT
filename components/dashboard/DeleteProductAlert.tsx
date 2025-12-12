@@ -19,12 +19,12 @@ export default function DeleteProductAlert({ productId, onProductDeleted }: { pr
 
   const handleDelete = async () => {
     const { error } = await supabase
-      .from("Products")
+      .from("products")
       .delete()
       .eq("id", productId);
 
     if (error) {
-      console.error("Error deleting product:", error);
+      console.error("Error deleting product:", JSON.stringify(error, null, 2));
     } else {
       onProductDeleted();
     }

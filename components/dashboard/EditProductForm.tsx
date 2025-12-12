@@ -45,7 +45,7 @@ export default function EditProductForm({ product, onProductUpdated }: { product
 
     if (imageFile) {
       const { data: imageData, error: imageError } = await supabase.storage
-        .from("products")
+        .from("product-images")
         .upload(`public/${imageFile.name}`, imageFile, { upsert: true });
 
       if (imageError) {
@@ -54,7 +54,7 @@ export default function EditProductForm({ product, onProductUpdated }: { product
       }
 
       const { data: publicUrl } = supabase.storage
-        .from("products")
+        .from("product-images")
         .getPublicUrl(imageData.path);
       imageUrl = publicUrl.publicUrl;
     }

@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import EditColorForm from "@/components/dashboard/EditColorForm";
+import DeleteColorAlert from "@/components/dashboard/DeleteColorAlert";
 
 interface Color {
   id: string;
@@ -40,6 +42,7 @@ export default function ColorsManager() {
   }, []);
 
   const fetchColors = async () => {
+    setLoading(true);
     try {
       const response = await fetch("/api/admin/colors");
       if (response.ok) {
@@ -95,7 +98,9 @@ export default function ColorsManager() {
                 <Input
                   id="name"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   className="col-span-3"
                 />
               </div>
@@ -107,7 +112,9 @@ export default function ColorsManager() {
                   <Input
                     id="hex"
                     value={formData.hex_code}
-                    onChange={(e) => setFormData({ ...formData, hex_code: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, hex_code: e.target.value })
+                    }
                     placeholder="#000000"
                   />
                   {formData.hex_code && (
@@ -134,12 +141,13 @@ export default function ColorsManager() {
             <TableHead>Hex Code</TableHead>
             <TableHead>Preview</TableHead>
             <TableHead>Created At</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {colors.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={4} className="text-center">
+              <TableCell colSpan={5} className="text-center">
                 No colors found
               </TableCell>
             </TableRow>
@@ -159,6 +167,18 @@ export default function ColorsManager() {
                 <TableCell>
                   {new Date(color.created_at).toLocaleDateString()}
                 </TableCell>
+                <TableCell>
+                  <div className="flex gap-2">
+                    <EditColorForm
+                      colorId={color.id}
+                      onColorUpdated={fetchColors}
+                    />
+                    <DeleteColorAlert
+                      colorId={color.id}
+                      onColorDeleted={fetchColors}
+                    />
+                  </div>
+                </TableCell>
               </TableRow>
             ))
           )}
@@ -167,4 +187,3 @@ export default function ColorsManager() {
     </div>
   );
 }
-

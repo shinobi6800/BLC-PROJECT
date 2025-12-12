@@ -1,11 +1,12 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
 import { useState, useEffect, useCallback } from "react";
+
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Heart, HeartMinus } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 interface ProductCardProps {
   id: string;

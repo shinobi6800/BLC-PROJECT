@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +15,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox";
+
+interface Category {
+  id: string;
+  name: string;
+}
 
 export default function AddProductForm({ onProductAdded }: { onProductAdded: () => void }) {
   const [open, setOpen] = useState(false);
@@ -22,6 +28,29 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      const fetchCategories = async () => {
+        setLoadingCategories(true);
+        try {
+          const response = await fetch("/api/admin/categories");
+          if (response.ok) {
+            const data: Category[] = await response.json();
+            setCategories(data);
+          }
+        } catch (error) {
+          console.error("Error fetching categories:", error);
+        } finally {
+          setLoadingCategories(false);
+        }
+      };
+      fetchCategories();
+    }
+  }, [open]);
 
   const handleSubmit = async () => {
     if (!imageFile) {
@@ -32,7 +61,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
     try {
       const supabase = createClient();
       const { data: imageData, error: imageError } = await supabase.storage
-        .from("products")
+        .from("product-images")
         .upload(`public/${imageFile.name}`, imageFile);
 
       if (imageError) {
@@ -52,6 +81,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
           price: parseFloat(price),
           description,
           images: [imageUrl.publicUrl],
+          categoryIds: selectedCategories,
         }),
       });
 
@@ -62,6 +92,7 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
         setPrice("");
         setDescription("");
         setImageFile(null);
+        setSelectedCategories([]);
       } else {
         console.error("Error adding product:", await response.text());
       }
@@ -114,6 +145,20 @@ export default function AddProductForm({ onProductAdded }: { onProductAdded: () 
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              className="col-span-3"
+            />
+          </div>
+          <div className="grid grid-cols-4 items-center gap-4">
+            <Label htmlFor="category" className="text-right">
+              Category
+            </Label>
+            <MultiSelectCombobox
+              options={categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+              }))}
+              selected={selectedCategories}
+              onChange={setSelectedCategories}
               className="col-span-3"
             />
           </div>

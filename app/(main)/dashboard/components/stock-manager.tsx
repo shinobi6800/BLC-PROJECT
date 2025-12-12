@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import EditStockForm from "@/components/dashboard/EditStockForm";
+import DeleteStockAlert from "@/components/dashboard/DeleteStockAlert";
 
 interface Stock {
   id: string;
@@ -61,6 +63,7 @@ export default function StockManager() {
   }, []);
 
   const fetchStock = async () => {
+    setLoading(true);
     try {
       const response = await fetch("/api/admin/stock");
       if (response.ok) {
@@ -130,7 +133,9 @@ export default function StockManager() {
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
               <DialogTitle>Add Stock</DialogTitle>
-              <DialogDescription>Add or update stock for a product variant.</DialogDescription>
+              <DialogDescription>
+                Add or update stock for a product variant.
+              </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
@@ -140,7 +145,9 @@ export default function StockManager() {
                 <select
                   id="product"
                   value={formData.product_id}
-                  onChange={(e) => setFormData({ ...formData, product_id: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, product_id: e.target.value })
+                  }
                   className="col-span-3 p-2 rounded bg-gray-900 border border-gray-700"
                 >
                   <option value="">Select product</option>
@@ -158,7 +165,9 @@ export default function StockManager() {
                 <select
                   id="size"
                   value={formData.size}
-                  onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, size: e.target.value })
+                  }
                   className="col-span-3 p-2 rounded bg-gray-900 border border-gray-700"
                 >
                   <option value="XS">XS</option>
@@ -176,7 +185,9 @@ export default function StockManager() {
                 <select
                   id="color"
                   value={formData.color_id}
-                  onChange={(e) => setFormData({ ...formData, color_id: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, color_id: e.target.value })
+                  }
                   className="col-span-3 p-2 rounded bg-gray-900 border border-gray-700"
                 >
                   <option value="">Select color</option>
@@ -195,7 +206,12 @@ export default function StockManager() {
                   id="quantity"
                   type="number"
                   value={formData.quantity}
-                  onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      quantity: parseInt(e.target.value) || 0,
+                    })
+                  }
                   className="col-span-3"
                 />
               </div>
@@ -215,12 +231,13 @@ export default function StockManager() {
             <TableHead>Size</TableHead>
             <TableHead>Color</TableHead>
             <TableHead>Quantity</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {stock.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={4} className="text-center">
+              <TableCell colSpan={5} className="text-center">
                 No stock found
               </TableCell>
             </TableRow>
@@ -241,6 +258,18 @@ export default function StockManager() {
                   </div>
                 </TableCell>
                 <TableCell>{item.quantity}</TableCell>
+                <TableCell>
+                  <div className="flex gap-2">
+                    <EditStockForm
+                      stockId={item.id}
+                      onStockUpdated={fetchStock}
+                    />
+                    <DeleteStockAlert
+                      stockId={item.id}
+                      onStockDeleted={fetchStock}
+                    />
+                  </div>
+                </TableCell>
               </TableRow>
             ))
           )}
@@ -249,4 +278,3 @@ export default function StockManager() {
     </div>
   );
 }
-

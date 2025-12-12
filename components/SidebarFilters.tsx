@@ -2,31 +2,32 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 export default function SidebarFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<[number, number]>([10, 150]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
+  const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
   const [categories, setCategories] = useState<string[]>([]);
   const [colors, setColors] = useState<Array<{ name: string; hex_code?: string }>>([]);
-  const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
   const [openSections, setOpenSections] = useState({
-    categories: true,
     sizes: true,
-    colors: true,
     price: true,
+    colors: true,
+    categories: true,
   });
 
   useEffect(() => {
@@ -73,9 +74,9 @@ export default function SidebarFilters() {
     const pmin = Number(searchParams.get("price_min") ?? 10);
     const pmax = Number(searchParams.get("price_max") ?? 150);
 
-    setSelectedCategories(cat.filter(Boolean));
     setSelectedSizes(siz.filter(Boolean));
     setSelectedColors(col.filter(Boolean));
+    setSelectedCategories(cat.filter(Boolean));
     if (!isNaN(pmin) && !isNaN(pmax)) setPriceRange([pmin, pmax]);
   }, [searchParams]);
 

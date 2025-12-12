@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import EditCategoryForm from "@/components/dashboard/EditCategoryForm";
+import DeleteCategoryAlert from "@/components/dashboard/DeleteCategoryAlert";
 
 interface Category {
   id: string;
@@ -39,6 +41,7 @@ export default function CategoriesManager() {
   }, []);
 
   const fetchCategories = async () => {
+    setLoading(true);
     try {
       const response = await fetch("/api/admin/categories");
       if (response.ok) {
@@ -112,12 +115,13 @@ export default function CategoriesManager() {
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead>Created At</TableHead>
+            <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {categories.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={2} className="text-center">
+              <TableCell colSpan={3} className="text-center">
                 No categories found
               </TableCell>
             </TableRow>
@@ -128,6 +132,18 @@ export default function CategoriesManager() {
                 <TableCell>
                   {new Date(category.created_at).toLocaleDateString()}
                 </TableCell>
+                <TableCell>
+                  <div className="flex gap-2">
+                    <EditCategoryForm
+                      categoryId={category.id}
+                      onCategoryUpdated={fetchCategories}
+                    />
+                    <DeleteCategoryAlert
+                      categoryId={category.id}
+                      onCategoryDeleted={fetchCategories}
+                    />
+                  </div>
+                </TableCell>
               </TableRow>
             ))
           )}
@@ -136,4 +152,3 @@ export default function CategoriesManager() {
     </div>
   );
 }
-
