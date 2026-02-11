@@ -147,27 +147,38 @@ export default function Navbar() {
           </Link>
 
           <div className="flex items-center gap-4 ml-auto">
-            {isLoggedIn && (
-              <form
-                onSubmit={handleSearchSubmit}
-                className="hidden md:flex items-center overflow-hidden rounded-md border"
-              >
-                <Input
-                  placeholder="Search products..."
-                  className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 w-64"
-                  value={filters.search}
-                  onChange={(e) =>
-                    setFilters((prev) => ({ ...prev, search: e.target.value }))
-                  }
-                />
-                <Button
-                  size="icon"
-                  className="border-none"
-                >
-                  <Search className="h-5 w-5" />
-                </Button>
-              </form>
-            )}
+         {isLoggedIn && (
+  <div className="hidden md:flex items-center gap-3">
+    {/* Search */}
+    <form
+      onSubmit={handleSearchSubmit}
+      className="flex items-center overflow-hidden rounded-md border"
+    >
+      <Input
+        placeholder="Search products..."
+        className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 w-64"
+        value={filters.search}
+        onChange={(e) =>
+          setFilters((prev) => ({ ...prev, search: e.target.value }))
+        }
+      />
+      <Button size="icon" className="border-none">
+        <Search className="h-5 w-5" />
+      </Button>
+    </form>
+
+    {/* Admin Dashboard Button */}
+    {isAdmin && (
+      <Button
+        variant="outline"
+        onClick={() => router.push("/dashboard")}
+      >
+        Dashboard
+      </Button>
+    )}
+  </div>
+)}
+
 
             {/* Auth state buttons */}
             {!isLoggedIn ? (

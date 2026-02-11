@@ -7,47 +7,36 @@ import { createClient } from "@supabase/supabase-js";
  */
 export async function isAdmin(): Promise<boolean | null> {
   const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return null;
+  if (!user) return null;
+
+  const url = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceKey) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
 
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  );
+  const supabaseAdmin = createClient(url, serviceKey);
 
   const { data, error } = await supabaseAdmin
-    .from("users")
+    .from("users")            // ✅ back to users
     .select("is_admin")
     .eq("id", user.id)
     .single();
 
-  if (error || !data) {
-    return false;
-  }
+  if (error || !data) return false;
 
   return data.is_admin === true;
 }
 
-/**
- * Get the current authenticated user ID
- */
 export async function getCurrentUserId(): Promise<string | null> {
   const supabase = await createServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { data: { user } } = await supabase.auth.getUser();
   return user?.id ?? null;
 }
 
-/**
- * Require admin access - throws if user is not admin
- */
 export async function requireAdmin(): Promise<void> {
   const adminStatus = await isAdmin();
   if (adminStatus !== true) {

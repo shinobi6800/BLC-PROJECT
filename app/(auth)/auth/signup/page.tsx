@@ -135,9 +135,11 @@ export default function SignupPage() {
             </form>
           ) : (
             <form onSubmit={handleVerifyOTP} className="flex flex-col gap-5">
-              <p className="text-sm text-muted-foreground">
+              {otpSent ?  <p className="text-sm text-muted-foreground">
                 We sent a 6-digit code to {email}. Please check your inbox.
-              </p>
+              </p> : <p className="text-sm text-muted-foreground">
+               No otp was set to {email}. Please check your inbox.
+              </p>}
 
               <OTPInput value={otp} onChange={setOtp} length={6} />
 
