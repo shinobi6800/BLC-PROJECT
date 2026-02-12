@@ -1,122 +1,163 @@
-import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
-import { requireAdmin } from "@/lib/supabase/admin"
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/supabase/admin";
 
-// Define interfaces for the data shapes
-interface MonthTransaction {
-  total_price: number;
+// ---------- helpers ----------
+function asArray<T>(v: T | T[] | null | undefined): T[] {
+  if (!v) return [];
+  return Array.isArray(v) ? v : [v];
 }
 
-interface CartData {
-  user_id: string;
+function num(v: unknown): number {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? "0"));
+  return Number.isFinite(n) ? n : 0;
 }
 
-interface AllTransaction {
+// ---------- types (loose but safe with Supabase embeds) ----------
+type MonthTransaction = { total_price: number | string };
+
+type CartRow = { user_id: string };
+
+type TransactionRow = {
   product_id: string;
   quantity: number;
-  products: { name: string }[];
-}
+  // embed can be object or array depending on relationship + select syntax
+  products?: { name?: string } | { name?: string }[] | null;
+};
 
-interface CartItem {
+type CartItemRow = {
   product_id: string;
-  products: { name: string }[] | null;
-}
+  products?: { name?: string } | { name?: string }[] | null;
+};
 
-interface SizeData {
-  size: string;
-}
+type SizeRow = { size: string };
 
-interface TransactionColor {
+type TransactionColorRow = {
   color_id: string;
-  colors: { name: string }[] | null;
-}
+  colors?: { name?: string } | { name?: string }[] | null;
+};
 
-interface TransactionProduct {
+type TransactionProductRow = {
   product_id: string;
-  products: {
-    product_categories: {
-      categories: {
-        name: string;
-      }[];
-    }[];
-  }[];
-}
+  products?:
+    | {
+        product_categories?: {
+          categories?: { name?: string } | { name?: string }[] | null;
+        } | {
+          categories?: { name?: string } | { name?: string }[] | null;
+        }[] | null;
+      }
+    | {
+        product_categories?: {
+          categories?: { name?: string } | { name?: string }[] | null;
+        } | {
+          categories?: { name?: string } | { name?: string }[] | null;
+        }[] | null;
+      }[]
+    | null;
+};
 
-interface PriceData {
-  unit_price: number;
-  quantity: number;
-}
+type PriceRow = { unit_price: number | string; quantity: number };
 
-interface RecentTransaction {
+type RecentTransactionRow = {
   id: string;
   user_id: string;
   product_id: string;
   size: string;
   color_id: string;
   quantity: number;
-  unit_price: number;
-  total_price: number;
+  unit_price: number | string;
+  total_price: number | string;
   paystack_id: string | null;
   created_at: string;
-  products: { name: string } | null;
-  users: { email: string } | null;
-  colors: { name: string } | null;
-}
-
+  products?: { name?: string } | null;
+  users?: { email?: string } | null;
+  colors?: { name?: string } | null;
+};
 
 // GET analytics data
 export async function GET() {
   try {
-    await requireAdmin()
-    const supabase = await createClient()
+    await requireAdmin();
+    const supabase = await createClient();
 
     // Get current month start
-    const now = new Date()
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
     // Total purchases (this month)
     const { data: monthTransactions, error: transactionsError } = await supabase
       .from("transactions")
       .select("total_price")
-      .gte("created_at", monthStart)
+      .gte("created_at", monthStart);
 
-    if (transactionsError) throw transactionsError
+    if (transactionsError) throw transactionsError;
+
+    const monthTx = (monthTransactions ?? []) as MonthTransaction[];
 
     const totalPurchases = {
-      count: monthTransactions?.length || 0,
-      revenue: monthTransactions?.reduce((sum, t: MonthTransaction) => sum + parseFloat(t.total_price.toString()), 0) || 0,
-    }
+      count: monthTx.length,
+      revenue: monthTx.reduce((sum, t) => sum + num(t.total_price), 0),
+    };
 
     // Total purchases (all time)
-    const { count: allTimeCount } = await supabase.from("transactions").select("*", { count: "exact", head: true })
+    const { count: allTimeCount, error: allTimeErr } = await supabase
+      .from("transactions")
+      .select("*", { count: "exact", head: true });
+
+    if (allTimeErr) throw allTimeErr;
 
     // Total cart additions
-    const { data: cartData, count: cartCount } = await supabase
+    const { data: cartData, count: cartCount, error: cartErr } = await supabase
       .from("cart")
-      .select("user_id", { count: "exact" })
+      .select("user_id", { count: "exact" });
 
-    const uniqueUsers = new Set((cartData as CartData[])?.map((c) => c.user_id) || []).size
+    if (cartErr) throw cartErr;
+
+    const cartRows = (cartData ?? []) as CartRow[];
+    const uniqueUsers = new Set(cartRows.map((c) => c.user_id)).size;
+
     const cartStats = {
       total_items: cartCount || 0,
       unique_users: uniqueUsers,
-    }
+    };
 
     // Top products by purchases
-    const { data: allTransactions } = await supabase
+    const { data: allTransactions, error: allTxErr } = await supabase
       .from("transactions")
-      .select("product_id, quantity, products(name)")
+      .select("product_id, quantity, products(name)");
 
-    const productPurchaseMap = new Map<string, { id: string; name: string; count: number; quantity: number }>()
-    allTransactions?.forEach((t: AllTransaction) => {
-      const productId = t.product_id
-      const productName = t.products[0]?.name || "Unknown"
-      const existing = productPurchaseMap.get(productId) || { id: productId, name: productName, count: 0, quantity: 0 }
+    if (allTxErr) throw allTxErr;
+
+    const txRows = (allTransactions ?? []) as TransactionRow[];
+
+    const productPurchaseMap = new Map<
+      string,
+      { id: string; name: string; count: number; quantity: number }
+    >();
+
+    txRows.forEach((t) => {
+      const productId = t.product_id;
+
+      const prodEmbed = t.products ?? null;
+      const prod = asArray(prodEmbed)[0];
+      const productName = prod?.name || "Unknown";
+
+      const existing =
+        productPurchaseMap.get(productId) || {
+          id: productId,
+          name: productName,
+          count: 0,
+          quantity: 0,
+        };
+
       productPurchaseMap.set(productId, {
         ...existing,
+        name: existing.name || productName,
         count: existing.count + 1,
-        quantity: existing.quantity + t.quantity,
-      })
-    })
+        quantity: existing.quantity + (t.quantity || 0),
+      });
+    });
 
     const topProductsPurchases = Array.from(productPurchaseMap.values())
       .sort((a, b) => b.count - a.count)
@@ -126,18 +167,29 @@ export async function GET() {
         name: p.name,
         purchase_count: p.count,
         total_quantity: p.quantity,
-      }))
+      }));
 
     // Top products by cart additions
-    const { data: cartItems } = await supabase.from("cart").select("product_id, products(name)")
+    const { data: cartItems, error: cartItemsErr } = await supabase
+      .from("cart")
+      .select("product_id, products(name)");
 
-    const productCartMap = new Map<string, { id: string; name: string; count: number }>()
-    cartItems?.forEach((c: CartItem) => {
-      const productId = c.product_id
-      const productName = c.products?.[0]?.name || "Unknown"
-      const existing = productCartMap.get(productId) || { id: productId, name: productName, count: 0 }
-      productCartMap.set(productId, { ...existing, count: existing.count + 1 })
-    })
+    if (cartItemsErr) throw cartItemsErr;
+
+    const cartItemRows = (cartItems ?? []) as CartItemRow[];
+
+    const productCartMap = new Map<string, { id: string; name: string; count: number }>();
+
+    cartItemRows.forEach((c) => {
+      const productId = c.product_id;
+
+      const prodEmbed = c.products ?? null;
+      const prod = asArray(prodEmbed)[0];
+      const productName = prod?.name || "Unknown";
+
+      const existing = productCartMap.get(productId) || { id: productId, name: productName, count: 0 };
+      productCartMap.set(productId, { ...existing, name: existing.name || productName, count: existing.count + 1 });
+    });
 
     const topProductsCart = Array.from(productCartMap.values())
       .sort((a, b) => b.count - a.count)
@@ -146,96 +198,130 @@ export async function GET() {
         id: p.id,
         name: p.name,
         cart_count: p.count,
-      }))
+      }));
 
     // Most demanded sizes
-    const { data: sizeData } = await supabase.from("transactions").select("size")
-    const sizeMap = new Map<string, number>()
-    sizeData?.forEach((t: SizeData) => {
-      sizeMap.set(t.size, (sizeMap.get(t.size) || 0) + 1)
-    })
+    const { data: sizeData, error: sizeErr } = await supabase.from("transactions").select("size");
+    if (sizeErr) throw sizeErr;
+
+    const sizeRows = (sizeData ?? []) as SizeRow[];
+    const sizeMap = new Map<string, number>();
+
+    sizeRows.forEach((t) => {
+      if (!t.size) return;
+      sizeMap.set(t.size, (sizeMap.get(t.size) || 0) + 1);
+    });
+
     const topSizes = Array.from(sizeMap.entries())
       .map(([size, count]) => ({ size, count }))
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => b.count - a.count);
 
     // Most demanded colors
-    const { data: transactionColors } = await supabase
+    const { data: transactionColors, error: colorErr } = await supabase
       .from("transactions")
-      .select("color_id, colors(name)")
+      .select("color_id, colors(name)");
 
-    const colorMap = new Map<string, { name: string; count: number }>()
-    transactionColors?.forEach((t: TransactionColor) => {
-      const colorId = t.color_id
-      const colorName = t.colors?.[0]?.name || "Unknown"
-      colorMap.set(colorId, { name: colorName, count: (colorMap.get(colorId)?.count || 0) + 1 })
-    })
+    if (colorErr) throw colorErr;
+
+    const colorRows = (transactionColors ?? []) as TransactionColorRow[];
+    const colorMap = new Map<string, { name: string; count: number }>();
+
+    colorRows.forEach((t) => {
+      const colorId = t.color_id || "Unknown";
+      const colEmbed = t.colors ?? null;
+      const col = asArray(colEmbed)[0];
+      const colorName = col?.name || "Unknown";
+
+      const existing = colorMap.get(colorId);
+      colorMap.set(colorId, { name: colorName, count: (existing?.count || 0) + 1 });
+    });
+
     const topColors = Array.from(colorMap.values())
       .sort((a, b) => b.count - a.count)
       .slice(0, 10)
-      .map((c) => ({ name: c.name, count: c.count }))
+      .map((c) => ({ name: c.name, count: c.count }));
 
     // Most demanded categories
-    const { data: transactionProducts } = await supabase
+    const { data: transactionProducts, error: catErr } = await supabase
       .from("transactions")
-      .select("product_id, products!inner(product_categories(categories(name)))")
+      .select("product_id, products!inner(product_categories(categories(name)))");
 
-    const categoryMap = new Map<string, number>()
-    transactionProducts?.forEach((tp: TransactionProduct) => {
-      tp.products.forEach(p => {
-        p.product_categories.forEach(pc => {
-          pc.categories.forEach(cat => {
-            if (cat.name) {
-              categoryMap.set(cat.name, (categoryMap.get(cat.name) || 0) + 1)
-            }
-          })
-        })
-      })
-    })
+    if (catErr) throw catErr;
+
+    const tpRows = (transactionProducts ?? []) as TransactionProductRow[];
+    const categoryMap = new Map<string, number>();
+
+    tpRows.forEach((tp) => {
+      const products = asArray(tp.products);
+
+      products.forEach((p) => {
+        const pcs = asArray(p?.product_categories as any);
+
+        pcs.forEach((pc: any) => {
+          const cats = asArray(pc?.categories);
+          cats.forEach((cat: any) => {
+            const name = cat?.name;
+            if (name) categoryMap.set(name, (categoryMap.get(name) || 0) + 1);
+          });
+        });
+      });
+    });
+
     const topCategories = Array.from(categoryMap.entries())
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => b.count - a.count);
 
     // Price range analysis
-    const { data: priceData } = await supabase.from("transactions").select("unit_price, quantity")
+    const { data: priceData, error: priceErr } = await supabase
+      .from("transactions")
+      .select("unit_price, quantity");
 
-    const priceRangeMap = new Map<string, { count: number; total_quantity: number }>()
-    priceData?.forEach((t: PriceData) => {
-      const price = parseFloat(t.unit_price.toString())
-      let range = "Over $200"
-      if (price < 50) range = "Under $50"
-      else if (price < 100) range = "$50-$100"
-      else if (price < 200) range = "$100-$200"
+    if (priceErr) throw priceErr;
 
-      const existing = priceRangeMap.get(range) || { count: 0, total_quantity: 0 }
+    const priceRows = (priceData ?? []) as PriceRow[];
+
+    const priceRangeMap = new Map<string, { count: number; total_quantity: number }>();
+
+    priceRows.forEach((t) => {
+      const price = num(t.unit_price);
+      let range = "Over $200";
+      if (price < 50) range = "Under $50";
+      else if (price < 100) range = "$50-$100";
+      else if (price < 200) range = "$100-$200";
+
+      const existing = priceRangeMap.get(range) || { count: 0, total_quantity: 0 };
       priceRangeMap.set(range, {
         count: existing.count + 1,
-        total_quantity: existing.total_quantity + t.quantity,
-      })
-    })
-        const priceRanges = Array.from(priceRangeMap.entries()).map(([price_range, data]) => ({
-          price_range,
-          ...data,
-        }))
-    
-        // Recent transactions
-        const { data: recentTransactionsData } = await supabase
-          .from("transactions")
-          .select(
-            "*, products(name), users(email), colors(name)"
-          )
-          .order("created_at", { ascending: false })
-          .limit(20)
-    
-        const recentTransactions =
-          (recentTransactionsData as RecentTransaction[])?.map((t) => ({
-            ...t,
-            product_name: t.products?.name,
-            email: t.users?.email,
-            color_name: t.colors?.name,
-          })) || []
-    
-        return NextResponse.json({
-          totalPurchases: {
+        total_quantity: existing.total_quantity + (t.quantity || 0),
+      });
+    });
+
+    const priceRanges = Array.from(priceRangeMap.entries()).map(([price_range, data]) => ({
+      price_range,
+      ...data,
+    }));
+
+    // Recent transactions
+    const { data: recentTransactionsData, error: recentErr } = await supabase
+      .from("transactions")
+      .select("*, products(name), users(email), colors(name)")
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (recentErr) throw recentErr;
+
+    const recentRows = (recentTransactionsData ?? []) as RecentTransactionRow[];
+
+    const recentTransactions =
+      recentRows.map((t) => ({
+        ...t,
+        product_name: t.products?.name ?? null,
+        email: t.users?.email ?? null,
+        color_name: t.colors?.name ?? null,
+      })) || [];
+
+    return NextResponse.json({
+      totalPurchases: {
         ...totalPurchases,
         allTimeCount: allTimeCount || 0,
       },
@@ -247,12 +333,12 @@ export async function GET() {
       topCategories,
       priceRanges,
       recentTransactions,
-    })
+    });
   } catch (error) {
     if (error instanceof Error && error.message === "Admin access required") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    console.error("GET analytics error:", error)
-    return NextResponse.json({ error: "Failed to fetch analytics" }, { status: 500 })
+    console.error("GET analytics error:", error);
+    return NextResponse.json({ error: "Failed to fetch analytics" }, { status: 500 });
   }
 }
