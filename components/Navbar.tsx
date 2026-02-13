@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import Image from "next/image";
 
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -143,7 +144,12 @@ export default function Navbar() {
       <nav className="fixed z-50 flex flex-col gap-4 w-full p-4 border-b bg-background border-border">
         <div className="flex items-center justify-between container mx-auto">
           <Link href="/" className="text-2xl font-bold">
-            BLACK LEGAL
+           <Image
+            src="/IMG_3257.jpg"
+            alt="blc"
+            fill
+            className="object-contain "
+          />
           </Link>
 
           <div className="flex items-center gap-4 ml-auto">
