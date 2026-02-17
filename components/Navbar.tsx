@@ -141,16 +141,19 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="fixed z-50 flex flex-col gap-4 w-full p-4 border-b bg-background border-border">
+      <nav className="fixed z-50 flex flex-col gap-4 w-full p-4 border-b bg-background border-border  ">
         <div className="flex items-center justify-between container mx-auto">
-          <Link href="/" className="text-2xl font-bold">
-           <Image
-            src="/IMG_3257.jpg"
-            alt="blc"
+        <Link href="/" className="flex items-center">
+        <div className="relative h-14 w-56">
+          <Image
+            src="/LOGO.png"
+            alt="Band Store"
             fill
-            className="object-contain "
+            className="object-contain"
+            priority
           />
-          </Link>
+        </div>
+      </Link>
 
           <div className="flex items-center gap-4 ml-auto">
          {isLoggedIn && (

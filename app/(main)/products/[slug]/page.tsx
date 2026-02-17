@@ -285,7 +285,7 @@ export default function ProductPage() {
   });
 
   return (
-    <main className="pb-24 container mx-auto p-4">
+    <main className="pb-24 container mx-auto p-4 m-10">
       <div className="flex flex-col lg:flex-row gap-8">
         <div className="flex-1 lg:flex-0">
           <div className="lg:h-[calc(100vh-120px)] max-h-[600px] aspect-square bg-muted rounded-md overflow-hidden">
@@ -356,7 +356,7 @@ export default function ProductPage() {
                 >
                   {color.hex_code && (
                     <span
-                      className="w-4 h-4 rounded-full mr-2 border border-gray-300"
+                      className="w-4 h-4 rounded-full mr-2 border border-gray-300 border-solid"
                       style={{ backgroundColor: color.hex_code }}
                     />
                   )}
