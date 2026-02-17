@@ -24,6 +24,7 @@ import { Loader2 } from "lucide-react"
 export default function SettingsPage() {
   const supabase = createClient()
 
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
