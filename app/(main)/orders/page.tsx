@@ -15,57 +15,70 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { createClient } from "@/lib/supabase/server"
 
-const mockOrders = [
-  {
-    id: "ORD-1001",
-    status: "delivered",
-    amount_paid: 450,
-    delivery_fee: 20,
-    location: "East Legon, Accra",
-    date_bought: "2026-01-10",
-    expected_delivery: "2026-01-13",
-  },
-  {
-    id: "ORD-1002",
-    status: "in_progress",
-    amount_paid: 300,
-    delivery_fee: 15,
-    location: "Tema",
-    date_bought: "2026-01-14",
-    expected_delivery: "2026-01-18",
-  },
-  {
-    id: "ORD-1003",
-    status: "failed",
-    amount_paid: 600,
-    delivery_fee: 25,
-    location: "Kumasi",
-    date_bought: "2026-01-05",
-    expected_delivery: "2026-01-09",
-  },
-    {
-    id: "ORD-1004",
-    status: "failed",
-    amount_paid: 600,
-    delivery_fee: 25,
-    location: "Kumasi",
-    date_bought: "2026-01-05",
-    expected_delivery: "2026-01-09",
-  }
-]
+type OrderRow = {
+  id: string
+  status: string
+  amount_paid: number | null
+  delivery_fee: number | null
+  location: string | null
+  created_at: string | null
+  expected_delivery_date: string | null
+}
 
 function getStatusMeta(status: string) {
-  if (status === "delivered")
+  const s = (status || "").toLowerCase()
+
+  if (s === "delivered")
     return { label: "Delivered", dot: "bg-green-500", variant: "default" as const }
 
-  if (status === "failed")
+  if (s === "failed_refund" || s === "failed")
     return { label: "Failed / Refund", dot: "bg-red-500", variant: "destructive" as const }
 
   return { label: "In Progress", dot: "bg-yellow-500", variant: "secondary" as const }
 }
 
-export default function OrdersPage() {
+function fmtDate(d: string | null) {
+  if (!d) return "—"
+  return new Date(d).toLocaleDateString()
+}
+
+export default async function OrdersPage() {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  // Not logged in
+  if (!user) {
+    return (
+      <div className="container mx-auto px-4 py-6">
+        <Card className="rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-xl">Customer Orders</CardTitle>
+          </CardHeader>
+          <CardContent className="text-muted-foreground">
+            Please log in to view your orders.
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const { data: orders, error } = await supabase
+    .from("orders")
+    .select("id, status, amount_paid, delivery_fee, location, created_at, expected_delivery_date")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+
+  if (error) {
+    console.error("Fetch orders error:", error)
+  }
+
+  const userOrders: OrderRow[] = (orders as OrderRow[]) ?? []
+
   return (
     <div className="container mx-auto px-4 py-6">
       <Card className="rounded-2xl">
@@ -74,89 +87,116 @@ export default function OrdersPage() {
         </CardHeader>
 
         <CardContent>
+          {userOrders.length === 0 ? (
+            <div className="text-muted-foreground py-10 text-center">
+              You haven’t placed any orders yet.
+            </div>
+          ) : (
+            <>
+              {/* ================= DESKTOP TABLE ================= */}
+              <div className="hidden md:block rounded-xl border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
 
-          {/* ================= DESKTOP TABLE ================= */}
-          <div className="hidden md:block rounded-xl border overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Order ID</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
+                  <TableBody>
+                    {userOrders.map((order) => {
+                      const meta = getStatusMeta(order.status)
 
-              <TableBody>
-                {mockOrders.map((order) => {
+                      return (
+                        <TableRow key={order.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
+                              <Badge variant={meta.variant}>{meta.label}</Badge>
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="font-mono text-xs">
+                            {order.id}
+                          </TableCell>
+
+                          <TableCell>
+                            GHS {order.amount_paid ?? 0}
+                          </TableCell>
+
+                          <TableCell>{order.location ?? "—"}</TableCell>
+
+                          <TableCell>{fmtDate(order.created_at)}</TableCell>
+
+                          <TableCell className="text-right">
+                            <Button size="sm" variant="secondary" asChild>
+                              <Link href={`/orders/${order.id}`}>View</Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* ================= MOBILE CARDS ================= */}
+              <div className="md:hidden space-y-4">
+                {userOrders.map((order) => {
                   const meta = getStatusMeta(order.status)
 
                   return (
-                    <TableRow key={order.id}>
-                      <TableCell>
+                    <div
+                      key={order.id}
+                      className="rounded-xl border p-4 space-y-3 shadow-sm"
+                    >
+                      <div className="flex justify-between items-center gap-3">
+                        <span className="font-mono text-xs break-all">{order.id}</span>
+
                         <div className="flex items-center gap-2">
                           <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </div>
-                      </TableCell>
+                      </div>
 
-                      <TableCell className="font-mono text-xs">
-                        {order.id}
-                      </TableCell>
+                      <div className="text-sm space-y-1 text-muted-foreground">
+                        <p>
+                          <span className="font-medium text-foreground">Amount:</span>{" "}
+                          GHS {order.amount_paid ?? 0}
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">Delivery:</span>{" "}
+                          GHS {order.delivery_fee ?? 0}
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">Location:</span>{" "}
+                          {order.location ?? "—"}
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">Bought:</span>{" "}
+                          {fmtDate(order.created_at)}
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">Expected:</span>{" "}
+                          {order.expected_delivery_date
+                            ? new Date(order.expected_delivery_date).toLocaleDateString()
+                            : "—"}
+                        </p>
+                      </div>
 
-                      <TableCell>GHS {order.amount_paid}</TableCell>
-                      <TableCell>{order.location}</TableCell>
-                      <TableCell>{order.date_bought}</TableCell>
-
-                      <TableCell className="text-right">
-                        <Button size="sm" variant="secondary" asChild>
-                          <Link href={`/orders/${order.id}`}>View</Link>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                      <Button size="sm" className="w-full" asChild>
+                        <Link href={`/orders/${order.id}`}>View Order</Link>
+                      </Button>
+                    </div>
                   )
                 })}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* ================= MOBILE CARDS ================= */}
-          <div className="md:hidden space-y-4">
-            {mockOrders.map((order) => {
-              const meta = getStatusMeta(order.status)
-
-              return (
-                <div
-                  key={order.id}
-                  className="rounded-xl border p-4 space-y-3 shadow-sm"
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-mono text-xs">{order.id}</span>
-
-                    <div className="flex items-center gap-2">
-                      <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
-                      <Badge variant={meta.variant}>{meta.label}</Badge>
-                    </div>
-                  </div>
-
-                  <div className="text-sm space-y-1 text-muted-foreground">
-                    <p><span className="font-medium text-foreground">Amount:</span> GHS {order.amount_paid}</p>
-                    <p><span className="font-medium text-foreground">Delivery:</span> GHS {order.delivery_fee}</p>
-                    <p><span className="font-medium text-foreground">Location:</span> {order.location}</p>
-                    <p><span className="font-medium text-foreground">Bought:</span> {order.date_bought}</p>
-                    <p><span className="font-medium text-foreground">Expected:</span> {order.expected_delivery}</p>
-                  </div>
-
-                  <Button size="sm" className="w-full" asChild>
-                    <Link href={`/orders/${order.id}`}>View Order</Link>
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
-
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

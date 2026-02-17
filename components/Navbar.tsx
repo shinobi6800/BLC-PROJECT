@@ -11,7 +11,8 @@ import {
   Search,
   LogOut,
   ShoppingCart,
-  Package
+  Package,
+  Settings
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -264,11 +265,22 @@ export default function Navbar() {
                         <Link href="/dashboard">Admin Dashboard</Link>
                       </DropdownMenuItem>
                     )}
+                      {isAdmin && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/users">All users</Link>
+                      </DropdownMenuItem>
+                    )}
                       <DropdownMenuItem
                       className="text-green-400 cursor-pointer"
                     >
                       <Package className="w-4 h-4 mr-2" /> 
                       <Link href="/orders">Orders</Link>
+                    </DropdownMenuItem>
+                      <DropdownMenuItem
+                      className="text-blue-400 cursor-pointer"
+                    >
+                      <Settings className="w-4 h-4 mr-2" /> 
+                      <Link href="/settings">Settings</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={handleLogout}
