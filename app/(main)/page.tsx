@@ -78,7 +78,7 @@ function Products() {
   const paged = filteredProducts.slice(start, end);
 
   return (
-    <section className="flex-1">
+    <section className="flex-1 ">
       {loading ? (
         <div className="text-center py-12">Loading products...</div>
       ) : filteredProducts.length === 0 ? (
@@ -129,9 +129,9 @@ function Products() {
 
 export default function Home() {
   return (
-    <main className="container mx-auto flex gap-4 p-4">
+    <main className="container mx-auto flex gap-4 p-4 mt-10">
       <Suspense fallback={<div>Loading filters...</div>}>
-        <SidebarFilters />
+        <SidebarFilters  />
       </Suspense>
       <Suspense fallback={<div>Loading products...</div>}>
         <Products />
