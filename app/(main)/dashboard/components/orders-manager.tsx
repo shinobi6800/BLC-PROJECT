@@ -13,53 +13,75 @@ import {
   TableBody,
   TableCell,
 } from "@/components/ui/table"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Loader2, RefreshCcw } from "lucide-react"
+
+type OrderStatus = "delivered" | "in_progress" | "failed_refund" | string
 
 type OrderRow = {
   id: string
-  status: "delivered" | "in_progress" | "failed_refund" | string
+  status: OrderStatus
   created_at: string | null
   expected_delivery_date: string | null
 
-  // user info snapshot (from orders)
   user_id: string | null
   username: string | null
   email?: string | null
   phone?: string | null
 
-  // delivery info
   location: string | null
   region: string | null
 
-  // money
   amount_paid: number | null
   delivery_fee: number | null
   reference?: string | null
   paystack_id?: string | null
 
-  // product info
   product_id: string | null
   product_name?: string | null
   quantity?: number | null
 }
 
-function fmt(v: any) {
+const STATUS_OPTIONS = [
+  { value: "delivered", label: "Delivered", dot: "bg-green-500", badge: "default" as const },
+  { value: "in_progress", label: "In Progress", dot: "bg-yellow-500", badge: "secondary" as const },
+  { value: "failed_refund", label: "Failed / Refund", dot: "bg-red-500", badge: "destructive" as const },
+] as const
+
+type StatusValue = (typeof STATUS_OPTIONS)[number]["value"]
+
+function fmt(v: unknown) {
   const s = (v ?? "").toString().trim()
   return s.length ? s : "—"
 }
 
 function statusMeta(status: string) {
   const s = (status || "").toLowerCase()
-  if (s === "delivered") return { label: "Delivered", dot: "bg-green-500", badge: "default" as const }
-  if (s === "failed_refund" || s === "failed" || s.includes("refund"))
-    return { label: "Failed / Refund", dot: "bg-red-500", badge: "destructive" as const }
-  return { label: "In Progress", dot: "bg-yellow-500", badge: "secondary" as const }
+
+  if (s === "delivered") {
+    return { label: "Delivered", dot: "bg-green-500", badge: "default" as const, value: "delivered" as StatusValue }
+  }
+
+  if (s === "failed_refund" || s === "failed" || s.includes("refund")) {
+    return { label: "Failed / Refund", dot: "bg-red-500", badge: "destructive" as const, value: "failed_refund" as StatusValue }
+  }
+
+  return { label: "In Progress", dot: "bg-yellow-500", badge: "secondary" as const, value: "in_progress" as StatusValue }
 }
 
 export default function OrdersManager() {
   const [loading, setLoading] = useState(true)
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [q, setQ] = useState("")
+
+  // row saving state: { [orderId]: true }
+  const [saving, setSaving] = useState<Record<string, boolean>>({})
 
   async function fetchOrders() {
     setLoading(true)
@@ -73,6 +95,38 @@ export default function OrdersManager() {
       setOrders([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function updateStatus(orderId: string, nextStatus: StatusValue) {
+    const prev = orders.find((o) => o.id === orderId)
+    const prevStatus = prev?.status ?? "in_progress"
+
+    // optimistic UI update
+    setOrders((curr) => curr.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)))
+    setSaving((s) => ({ ...s, [orderId]: true }))
+
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      })
+
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        // rollback
+        setOrders((curr) => curr.map((o) => (o.id === orderId ? { ...o, status: prevStatus } : o)))
+        throw new Error(data?.error || "Failed to update status")
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setSaving((s) => {
+        const copy = { ...s }
+        delete copy[orderId]
+        return copy
+      })
     }
   }
 
@@ -105,7 +159,12 @@ export default function OrdersManager() {
       <CardHeader className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-xl">Orders</CardTitle>
-          <Button variant="outline" size="sm" onClick={fetchOrders} className="border-zinc-700 border-[1px] border-solid">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchOrders}
+            className="border-zinc-700 border-[1px] border-solid"
+          >
             <RefreshCcw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
@@ -145,12 +204,39 @@ export default function OrdersManager() {
                 <TableBody>
                   {filtered.map((o) => {
                     const meta = statusMeta(o.status)
+                    const isSaving = !!saving[o.id]
+
                     return (
                       <TableRow key={o.id} className="border-zinc-800 border-[1px] border-solid">
-                        <TableCell>
+                        {/* STATUS CELL WITH DROPDOWN */}
+                        <TableCell className="min-w-[220px]">
                           <div className="flex items-center gap-2">
                             <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
                             <Badge variant={meta.badge}>{meta.label}</Badge>
+
+                            <div className="ml-2">
+                              <Select
+                                value={meta.value}
+                                onValueChange={(val) => updateStatus(o.id, val as StatusValue)}
+                                disabled={isSaving}
+                              >
+                                <SelectTrigger className="h-8 w-[170px] bg-zinc-950 border-zinc-800">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {STATUS_OPTIONS.map((opt) => (
+                                    <SelectItem key={opt.value} value={opt.value}>
+                                      <div className="flex items-center gap-2">
+                                        <span className={`h-2.5 w-2.5 rounded-full ${opt.dot}`} />
+                                        <span>{opt.label}</span>
+                                      </div>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            {isSaving && <Loader2 className="h-4 w-4 animate-spin text-zinc-300 ml-2" />}
                           </div>
                         </TableCell>
 
@@ -203,14 +289,45 @@ export default function OrdersManager() {
             <div className="lg:hidden space-y-4">
               {filtered.map((o) => {
                 const meta = statusMeta(o.status)
+                const isSaving = !!saving[o.id]
+
                 return (
-                  <div key={o.id} className="rounded-xl border border-zinc-800 border-solid bg-zinc-950 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
+                  <div
+                    key={o.id}
+                    className="rounded-xl border border-zinc-800 border-solid bg-zinc-950 p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
                       <div className="font-mono text-xs break-all">{o.id}</div>
+
                       <div className="flex items-center gap-2">
                         <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
                         <Badge variant={meta.badge}>{meta.label}</Badge>
+                        {isSaving && <Loader2 className="h-4 w-4 animate-spin text-zinc-300" />}
                       </div>
+                    </div>
+
+                    {/* STATUS DROPDOWN MOBILE */}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="text-sm text-zinc-400">Delivery status</div>
+                      <Select
+                        value={meta.value}
+                        onValueChange={(val) => updateStatus(o.id, val as StatusValue)}
+                        disabled={isSaving}
+                      >
+                        <SelectTrigger className="h-9 w-[190px] bg-zinc-950 border-zinc-800">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STATUS_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              <div className="flex items-center gap-2">
+                                <span className={`h-2.5 w-2.5 rounded-full ${opt.dot}`} />
+                                <span>{opt.label}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     <div className="text-sm">
