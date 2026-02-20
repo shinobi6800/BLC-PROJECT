@@ -56,7 +56,7 @@ function HeroSection() {
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">New Drop</Badge>
             <Badge>Promo</Badge>
-            <Badge variant="outline">Fast Delivery</Badge>
+            <Badge variant="sucess">Fast Delivery</Badge>
           </div>
 
           <div className="mt-6 max-w-2xl">
@@ -65,8 +65,7 @@ function HeroSection() {
             </h1>
 
             <p className="mt-4 text-muted-foreground text-sm sm:text-base">
-              Promos show items under GH₵200. Explore New shows items added in the
-              last 3 days.
+              Get the best deals on premium products from Bandstore . Limited time offer
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row gap-4">
