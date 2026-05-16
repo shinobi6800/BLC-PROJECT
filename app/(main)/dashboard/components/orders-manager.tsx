@@ -6,52 +6,47 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
+  Table, TableHeader, TableRow, TableHead, TableBody, TableCell,
 } from "@/components/ui/table"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import { Loader2, RefreshCcw } from "lucide-react"
 
-type OrderStatus = "delivered" | "in_progress" | "failed_refund" | string
+type OrderItem = {
+  id: string
+  quantity: number
+  unit_price: number
+  size: string | null
+  colors: { name: string } | null
+  products: { name: string } | null
+}
 
 type OrderRow = {
   id: string
-  status: OrderStatus
+  status: string
   created_at: string | null
   expected_delivery_date: string | null
-
-  user_id: string | null
-  username: string | null
-  email?: string | null
-  phone?: string | null
-
-  location: string | null
-  region: string | null
-
   amount_paid: number | null
   delivery_fee: number | null
-  reference?: string | null
-  paystack_id?: string | null
-
-  product_id: string | null
-  product_name?: string | null
-  quantity?: number | null
+  reference: string | null
+  paystack_id: string | null
+  // from users join
+  users: {
+    username: string | null
+    email: string | null
+    phone_number: string | null
+    region: string | null
+    town: string | null
+    Location: string | null
+  } | null
+  order_items: OrderItem[]
 }
 
 const STATUS_OPTIONS = [
-  { value: "delivered", label: "Delivered", dot: "bg-green-500", badge: "default" as const },
-  { value: "in_progress", label: "In Progress", dot: "bg-yellow-500", badge: "secondary" as const },
-  { value: "failed_refund", label: "Failed / Refund", dot: "bg-red-500", badge: "destructive" as const },
+  { value: "delivered",     label: "Delivered",       dot: "bg-green-500",  badge: "default"     as const },
+  { value: "in_progress",   label: "In Progress",     dot: "bg-yellow-500", badge: "secondary"   as const },
+  { value: "failed_refund", label: "Failed / Refund", dot: "bg-red-500",    badge: "destructive" as const },
 ] as const
 
 type StatusValue = (typeof STATUS_OPTIONS)[number]["value"]
@@ -63,24 +58,22 @@ function fmt(v: unknown) {
 
 function statusMeta(status: string) {
   const s = (status || "").toLowerCase()
-
-  if (s === "delivered") {
+  if (s === "delivered")
     return { label: "Delivered", dot: "bg-green-500", badge: "default" as const, value: "delivered" as StatusValue }
-  }
-
-  if (s === "failed_refund" || s === "failed" || s.includes("refund")) {
+  if (s === "failed_refund" || s === "failed" || s.includes("refund"))
     return { label: "Failed / Refund", dot: "bg-red-500", badge: "destructive" as const, value: "failed_refund" as StatusValue }
-  }
-
   return { label: "In Progress", dot: "bg-yellow-500", badge: "secondary" as const, value: "in_progress" as StatusValue }
+}
+
+function itemsSummary(items: OrderItem[]) {
+  if (!items?.length) return "—"
+  return items.map((i) => `${i.products?.name ?? "?"} x${i.quantity}`).join(", ")
 }
 
 export default function OrdersManager() {
   const [loading, setLoading] = useState(true)
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [q, setQ] = useState("")
-
-  // row saving state: { [orderId]: true }
   const [saving, setSaving] = useState<Record<string, boolean>>({})
 
   async function fetchOrders() {
@@ -102,8 +95,7 @@ export default function OrdersManager() {
     const prev = orders.find((o) => o.id === orderId)
     const prevStatus = prev?.status ?? "in_progress"
 
-    // optimistic UI update
-    setOrders((curr) => curr.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)))
+    setOrders((curr) => curr.map((o) => o.id === orderId ? { ...o, status: nextStatus } : o))
     setSaving((s) => ({ ...s, [orderId]: true }))
 
     try {
@@ -112,46 +104,38 @@ export default function OrdersManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       })
-
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        // rollback
-        setOrders((curr) => curr.map((o) => (o.id === orderId ? { ...o, status: prevStatus } : o)))
+        setOrders((curr) => curr.map((o) => o.id === orderId ? { ...o, status: prevStatus } : o))
         throw new Error(data?.error || "Failed to update status")
       }
     } catch (e) {
       console.error(e)
     } finally {
-      setSaving((s) => {
-        const copy = { ...s }
-        delete copy[orderId]
-        return copy
-      })
+      setSaving((s) => { const c = { ...s }; delete c[orderId]; return c })
     }
   }
 
-  useEffect(() => {
-    fetchOrders()
-  }, [])
+  useEffect(() => { fetchOrders() }, [])
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase()
     if (!query) return orders
-    return orders.filter((o) =>
-      [
+    return orders.filter((o) => {
+      const productNames = o.order_items?.map((i) => i.products?.name ?? "").join(" ") ?? ""
+      return [
         o.id,
-        o.username,
-        o.email,
-        o.user_id,
-        o.location,
-        o.region,
         o.reference,
         o.paystack_id,
-        o.product_name,
-      ]
-        .filter(Boolean)
-        .some((x) => String(x).toLowerCase().includes(query))
-    )
+        o.users?.username,
+        o.users?.email,
+        o.users?.phone_number,
+        o.users?.region,
+        o.users?.town,
+        o.users?.Location,
+        productNames,
+      ].filter(Boolean).some((x) => String(x).toLowerCase().includes(query))
+    })
   }, [q, orders])
 
   return (
@@ -159,20 +143,13 @@ export default function OrdersManager() {
       <CardHeader className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-xl">Orders</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchOrders}
-            className="border-zinc-700 border-[1px] border-solid"
-          >
-            <RefreshCcw className="h-4 w-4 mr-2" />
-            Refresh
+          <Button variant="outline" size="sm" onClick={fetchOrders} className="border-zinc-700 border-[1px] border-solid">
+            <RefreshCcw className="h-4 w-4 mr-2" /> Refresh
           </Button>
         </div>
-
         <Input
           className="bg-zinc-950 border-zinc-800 border-[1px] border-solid"
-          placeholder="Search by user, order id, location, reference, product..."
+          placeholder="Search by user, order id, product, reference..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -189,11 +166,12 @@ export default function OrdersManager() {
             <div className="hidden lg:block rounded-xl border border-zinc-800 border-solid overflow-hidden">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-zinc-800 border-[1px] border-solid">
+                  <TableRow className="border-zinc-800">
                     <TableHead className="text-zinc-300">Status</TableHead>
                     <TableHead className="text-zinc-300">Order ID</TableHead>
                     <TableHead className="text-zinc-300">User</TableHead>
                     <TableHead className="text-zinc-300">Location</TableHead>
+                    <TableHead className="text-zinc-300">Items</TableHead>
                     <TableHead className="text-zinc-300">Amount</TableHead>
                     <TableHead className="text-zinc-300">Paid Ref</TableHead>
                     <TableHead className="text-zinc-300">Bought</TableHead>
@@ -207,13 +185,11 @@ export default function OrdersManager() {
                     const isSaving = !!saving[o.id]
 
                     return (
-                      <TableRow key={o.id} className="border-zinc-800 border-[1px] border-solid">
-                        {/* STATUS CELL WITH DROPDOWN */}
+                      <TableRow key={o.id} className="border-zinc-800">
                         <TableCell className="min-w-[220px]">
                           <div className="flex items-center gap-2">
                             <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
                             <Badge variant={meta.badge}>{meta.label}</Badge>
-
                             <div className="ml-2">
                               <Select
                                 value={meta.value}
@@ -235,22 +211,26 @@ export default function OrdersManager() {
                                 </SelectContent>
                               </Select>
                             </div>
-
                             {isSaving && <Loader2 className="h-4 w-4 animate-spin text-zinc-300 ml-2" />}
                           </div>
                         </TableCell>
 
                         <TableCell className="font-mono text-xs">{o.id}</TableCell>
 
-                        <TableCell className="max-w-[240px]">
-                          <div className="font-medium truncate">{fmt(o.username)}</div>
-                          <div className="text-xs text-zinc-400 truncate">{fmt(o.email)}</div>
-                          <div className="text-xs text-zinc-400">{fmt(o.phone)}</div>
+                        <TableCell className="max-w-[200px]">
+                          <div className="font-medium truncate">{fmt(o.users?.username)}</div>
+                          <div className="text-xs text-zinc-400 truncate">{fmt(o.users?.email)}</div>
+                          <div className="text-xs text-zinc-400">{fmt(o.users?.phone_number)}</div>
                         </TableCell>
 
-                        <TableCell className="max-w-[240px]">
-                          <div className="truncate">{fmt(o.location)}</div>
-                          <div className="text-xs text-zinc-400">{fmt(o.region)}</div>
+                        <TableCell className="max-w-[180px]">
+                          <div className="truncate">{fmt(o.users?.Location)}</div>
+                          <div className="text-xs text-zinc-400">{fmt(o.users?.region)}</div>
+                        </TableCell>
+
+                        <TableCell className="max-w-[220px]">
+                          <div className="text-xs text-zinc-300 truncate">{itemsSummary(o.order_items)}</div>
+                          <div className="text-xs text-zinc-500">{o.order_items?.length ?? 0} item(s)</div>
                         </TableCell>
 
                         <TableCell>
@@ -275,8 +255,8 @@ export default function OrdersManager() {
                   })}
 
                   {filtered.length === 0 && (
-                    <TableRow className="border-zinc-800 border-[1px] border-solid">
-                      <TableCell colSpan={8} className="text-center py-10 text-zinc-400">
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center py-10 text-zinc-400">
                         No orders found.
                       </TableCell>
                     </TableRow>
@@ -292,13 +272,9 @@ export default function OrdersManager() {
                 const isSaving = !!saving[o.id]
 
                 return (
-                  <div
-                    key={o.id}
-                    className="rounded-xl border border-zinc-800 border-solid bg-zinc-950 p-4 space-y-3"
-                  >
+                  <div key={o.id} className="rounded-xl border border-zinc-800 border-solid bg-zinc-950 p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="font-mono text-xs break-all">{o.id}</div>
-
                       <div className="flex items-center gap-2">
                         <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} />
                         <Badge variant={meta.badge}>{meta.label}</Badge>
@@ -306,7 +282,6 @@ export default function OrdersManager() {
                       </div>
                     </div>
 
-                    {/* STATUS DROPDOWN MOBILE */}
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-sm text-zinc-400">Delivery status</div>
                       <Select
@@ -331,32 +306,27 @@ export default function OrdersManager() {
                     </div>
 
                     <div className="text-sm">
-                      <div className="font-medium">{fmt(o.username)}</div>
-                      <div className="text-zinc-400 break-all">{fmt(o.email)}</div>
-                      <div className="text-zinc-400">{fmt(o.phone)}</div>
+                      <div className="font-medium">{fmt(o.users?.username)}</div>
+                      <div className="text-zinc-400 break-all">{fmt(o.users?.email)}</div>
+                      <div className="text-zinc-400">{fmt(o.users?.phone_number)}</div>
                     </div>
 
                     <div className="text-sm space-y-1">
-                      <div><span className="text-zinc-400">Location:</span> {fmt(o.location)}</div>
-                      <div><span className="text-zinc-400">Region:</span> {fmt(o.region)}</div>
+                      <div><span className="text-zinc-400">Location:</span> {fmt(o.users?.Location)}</div>
+                      <div><span className="text-zinc-400">Region:</span> {fmt(o.users?.region)}</div>
+                      <div><span className="text-zinc-400">Items:</span> {itemsSummary(o.order_items)}</div>
                       <div><span className="text-zinc-400">Amount:</span> GHS {o.amount_paid ?? 0}</div>
                       <div><span className="text-zinc-400">Delivery:</span> GHS {o.delivery_fee ?? 0}</div>
                       <div className="break-all"><span className="text-zinc-400">Ref:</span> {fmt(o.reference)}</div>
-                      <div className="text-zinc-400">
-                        Bought: {o.created_at ? new Date(o.created_at).toLocaleString() : "—"}
-                      </div>
-                      <div className="text-zinc-400">
-                        Expected: {o.expected_delivery_date ? new Date(o.expected_delivery_date).toLocaleDateString() : "—"}
-                      </div>
+                      <div className="text-zinc-400">Bought: {o.created_at ? new Date(o.created_at).toLocaleString() : "—"}</div>
+                      <div className="text-zinc-400">Expected: {o.expected_delivery_date ? new Date(o.expected_delivery_date).toLocaleDateString() : "—"}</div>
                     </div>
                   </div>
                 )
               })}
 
               {filtered.length === 0 && (
-                <div className="text-center py-10 text-zinc-400">
-                  No orders found.
-                </div>
+                <div className="text-center py-10 text-zinc-400">No orders found.</div>
               )}
             </div>
           </>

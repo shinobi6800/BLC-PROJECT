@@ -54,44 +54,25 @@ export default function CartPage() {
     fetchCart();
   }, [fetchCart]);
 
-  const handleCheckout = async () => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+const handleCheckout = async () => {
+  try {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { router.push("/auth/login"); return }
 
-      if (!user) {
-        router.push("/auth/login");
-        return;
-      }
+    const res = await fetch("/api/paystack/initialize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: parseFloat(total) }),
+    })
 
-      // Prepare transaction items
-      const items = cartItems.map((item) => ({
-        product_id: item.product_id,
-        size: item.size,
-        color_id: item.color_id,
-        quantity: item.quantity,
-        unit_price: parseFloat(item.price.toString()),
-      }));
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error)
 
-      const response = await fetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items,
-          paystack_id: null, // Add payment integration later
-        }),
-      });
-
-      if (response.ok) {
-        router.push("/cart/checkout-success");
-      } else {
-        console.error("Checkout failed");
-      }
-    } catch (error) {
-      console.error("Error during checkout:", error);
-    }
-  };
+    window.location.href = data.authorization_url
+  } catch (error) {
+    console.error("Checkout error:", error)
+  }
+}
 
   const total = cartItems
     .reduce((sum, item) => sum + parseFloat(item.price.toString()) * item.quantity, 0)

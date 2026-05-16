@@ -12,7 +12,6 @@ export async function GET() {
       { auth: { persistSession: false } }
     )
 
-    // Adjust these fields to match your "orders" + "transactions" schema
     const { data, error } = await supabaseAdmin
       .from("orders")
       .select(`
@@ -20,15 +19,26 @@ export async function GET() {
         status,
         created_at,
         expected_delivery_date,
-        user_id,
-        username,
-        location,
-        region,
         amount_paid,
         delivery_fee,
         paystack_id,
         reference,
-        product_id
+        users (
+          username,
+          email,
+          phone_number,
+          region,
+          town,
+          Location
+        ),
+        order_items (
+          id,
+          quantity,
+          unit_price,
+          size,
+          colors ( name ),
+          products ( name )
+        )
       `)
       .order("created_at", { ascending: false })
 
