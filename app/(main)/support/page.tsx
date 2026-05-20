@@ -42,7 +42,7 @@ export default function SupportPage() {
   }
 
   const whatsappUrl = `https://wa.me/233532758188?text=${encodeURIComponent(
-    "Hi! I need help with my order on Black Legal."
+    "Hi! I need help with my order on Bandstore."
   )}`
 
   return (
