@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import ClientWrapper from "@/components/ClientWrapper";
 
 const defaultUrl = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
@@ -25,9 +26,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className="dark">
-      <body className={`${geistSans.className} antialiased `}>
-        {children}
+      <body className={`${geistSans.className} antialiased`}>
+        <ClientWrapper>
+          {children}
+        </ClientWrapper>
       </body>
     </html>
-  );
+  )
 }
