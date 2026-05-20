@@ -1,21 +1,13 @@
-
 "use client";
 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
-
+import { useTheme } from "@/hooks/useTheme";
+import { Sun, Moon, Search, LogOut, ShoppingCart, Package, Settings, HelpCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Search,
-  LogOut,
-  ShoppingCart,
-  Package,
-  Settings,
-  HelpCircle,
-} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -38,11 +30,16 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
+  const { theme, toggle } = useTheme();
 
   const [user, setUser] = useState<User | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [cartCount, setCartCount] = useState(0);
+  const [isSearchMenuOpen, setIsSearchMenuOpen] = useState(false);
+  const [filters, setFilters] = useState({ category: "", search: "" });
+  const [categories, setCategories] = useState<string[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const getUser = async () => {
@@ -82,6 +79,7 @@ export default function Navbar() {
         setCartCount(0);
       }
     };
+
     getUser();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -97,11 +95,6 @@ export default function Navbar() {
 
     return () => subscription.unsubscribe();
   }, [supabase]);
-
-  const [isSearchMenuOpen, setIsSearchMenuOpen] = useState(false);
-  const [filters, setFilters] = useState({ category: "", search: "" });
-  const [categories, setCategories] = useState<string[]>([]);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -147,7 +140,7 @@ export default function Navbar() {
           <Link href="/" className="flex items-center">
             <div className="relative h-14 w-56">
               <Image
-                src="/LOGO.png"
+                src={theme === "dark" ? "/LOGO.png" : "/LOGO.png"}
                 alt="Band Store"
                 fill
                 className="object-contain"
@@ -186,6 +179,9 @@ export default function Navbar() {
 
             {!isLoggedIn ? (
               <>
+                <Button variant="ghost" size="icon" onClick={toggle}>
+                  {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                </Button>
                 <Button variant="link" asChild>
                   <Link href="/auth/login">Login</Link>
                 </Button>
@@ -202,6 +198,10 @@ export default function Navbar() {
                   onClick={() => setIsSearchMenuOpen((prev) => !prev)}
                 >
                   <Search />
+                </Button>
+
+                <Button variant="ghost" size="icon" onClick={toggle}>
+                  {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
                 </Button>
 
                 <Button variant="ghost" size="icon" asChild className="relative">
@@ -339,5 +339,3 @@ export default function Navbar() {
     </>
   );
 }
-
-
