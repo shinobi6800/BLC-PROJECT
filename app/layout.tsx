@@ -24,8 +24,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased dark`}>
+    <html lang="en" suppressHydrationWarning className="dark">
+      <body className={`${geistSans.className} antialiased `}>
         {children}
       </body>
     </html>
