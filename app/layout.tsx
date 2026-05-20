@@ -9,8 +9,8 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "BLACK LEGAL",
-  description: "Black legal, the best fashion",
+  title: "Bandstore",
+  description: "Bandstore is your one-stop shop for the latest and greatest in band merchandise. From t-shirts to hoodies, we've got you covered with high-quality products that let you show off your love for your favorite bands. Explore our collection and find the perfect gear to rock on!",
 };
 
 const geistSans = Geist({
