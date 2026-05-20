@@ -135,12 +135,14 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="fixed z-50 flex flex-col gap-4 w-full p-4 border-b bg-background border-border">
-        <div className="flex items-center justify-between container mx-auto">
-          <Link href="/" className="flex items-center">
-            <div className="relative h-14 w-56">
+      <nav className="fixed z-50 flex flex-col gap-4 w-full p-3 sm:p-4 border-b bg-background border-border">
+        <div className="flex items-center justify-between container mx-auto gap-2">
+
+          {/* LOGO */}
+          <Link href="/" className="flex items-center shrink-0">
+            <div className="relative h-10 w-28 sm:h-14 sm:w-48">
               <Image
-                src={theme === "dark" ? "/LOGO.png" : "/LOGO.png"}
+                src="/LOGO.png"
                 alt="Band Store"
                 fill
                 className="object-contain"
@@ -149,7 +151,10 @@ export default function Navbar() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-4 ml-auto">
+          {/* RIGHT SIDE */}
+          <div className="flex items-center gap-1 sm:gap-3 ml-auto">
+
+            {/* Desktop search + dashboard */}
             {isLoggedIn && (
               <div className="hidden md:flex items-center gap-3">
                 <form
@@ -158,7 +163,7 @@ export default function Navbar() {
                 >
                   <Input
                     placeholder="Search products..."
-                    className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 w-64"
+                    className="border-none focus-visible:ring-0 focus-visible:ring-offset-0 px-4 w-56"
                     value={filters.search}
                     onChange={(e) =>
                       setFilters((prev) => ({ ...prev, search: e.target.value }))
@@ -180,47 +185,51 @@ export default function Navbar() {
             {!isLoggedIn ? (
               <>
                 <Button variant="ghost" size="icon" onClick={toggle}>
-                  {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 </Button>
-                <Button variant="link" asChild>
+                <Button variant="link" size="sm" asChild>
                   <Link href="/auth/login">Login</Link>
                 </Button>
-                <Button asChild>
+                <Button size="sm" asChild>
                   <Link href="/auth/signup">Sign Up</Link>
                 </Button>
               </>
             ) : (
               <>
+                {/* Mobile search toggle */}
                 <Button
                   variant="ghost"
                   size="icon"
                   className="md:hidden"
                   onClick={() => setIsSearchMenuOpen((prev) => !prev)}
                 >
-                  <Search />
+                  <Search className="h-4 w-4" />
                 </Button>
 
+                {/* Theme toggle */}
                 <Button variant="ghost" size="icon" onClick={toggle}>
-                  {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 </Button>
 
+                {/* Cart */}
                 <Button variant="ghost" size="icon" asChild className="relative">
                   <Link href="/cart">
-                    <ShoppingCart />
+                    <ShoppingCart className="h-4 w-4" />
                     {cartCount > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                      <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] rounded-full w-4 h-4 flex items-center justify-center">
                         {cartCount}
                       </span>
                     )}
                   </Link>
                 </Button>
 
+                {/* Avatar dropdown */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="hover:bg-accent">
-                      <Avatar className="h-8 w-8 border">
+                    <Button variant="ghost" size="icon" className="hover:bg-accent shrink-0">
+                      <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border">
                         <AvatarImage src="" alt="User avatar" />
-                        <AvatarFallback>
+                        <AvatarFallback className="text-xs">
                           {user?.name
                             ?.split(" ")
                             .map((n: string) => n[0])
@@ -235,7 +244,7 @@ export default function Navbar() {
                   <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuLabel>
                       <div className="flex flex-col">
-                        <span className="font-medium">{user?.name}</span>
+                        <span className="font-medium truncate">{user?.name}</span>
                         <span className="text-xs text-muted-foreground truncate">
                           {user?.email}
                         </span>
@@ -294,6 +303,7 @@ export default function Navbar() {
           </div>
         </div>
 
+        {/* Mobile search panel */}
         {isLoggedIn && (
           <div className={`${isSearchMenuOpen ? "block" : "hidden"} md:hidden container mx-auto`}>
             <form onSubmit={handleSearchSubmit} className="flex flex-col gap-2">
@@ -307,13 +317,13 @@ export default function Navbar() {
                 }
               />
 
-              <div className="w-full overflow-x-scroll">
+              <div className="w-full overflow-x-auto">
                 <div className="flex gap-2 py-1">
                   {categories.map((category) => (
                     <Badge
                       key={category}
                       variant={filters.category === category ? "default" : "outline"}
-                      className="px-4 py-2 cursor-pointer"
+                      className="px-4 py-2 cursor-pointer whitespace-nowrap"
                       onClick={() =>
                         setFilters((prev) => ({
                           ...prev,
